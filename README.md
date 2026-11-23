@@ -45,10 +45,16 @@ parser.
     min/max cell and temperature, lifetime energy), odometer unit `17FC0076`, and the pack's energy now
     at the gateway (`710`/`77A`, 11-bit). Fault codes `19 02 FF`: the BMS holds P0A7F as pending, the
     gateway none.
+  - MG5: OBD with fuel type "electric", BMS `7E5`/`7ED` (`22 B0xx`: charge, voltage, current, SOH, min/max
+    cell, 21 modules with their min/max cell and temperature), odometer and VIN at the gateway `710`/`718`.
+  - BYD Atto 3: OBD, BMS `7E7`/`7EF` (`22 00xx`, little-endian: charge, voltage, current, min/max temperature).
+  - Geely Geometry C: OBD, and the battery broadcasts on the connector's CAN (`17A`, `250`, `3F1`, big-endian
+    signals), heard in monitor mode.
   - Tesla Model 3 Long Range: no OBD; the car broadcasts (`132`, `292`, `332`, `352`, `401`, `3D2`, `3B6`)
     and is heard in monitor mode (`ATMA` with `ATCRA`, stopped by any character), with the energy message
     in the 2020 or the newer multiplexed layout.
-  - Byte layouts follow the open OVMS project (Leaf, Hyundai/Kia) and evDash (VW MEB), both MIT; each pack
+  - Byte layouts follow the open OVMS project (Leaf, Hyundai/Kia, MG, BYD), evDash (VW MEB) and
+    geely-geometry-c-dbc (Geometry C), all MIT; each pack
     has one weaker cell.
 - **Adapter profiles**: genuine ELM327 v2.2, clone v1.5, fake v2.1 (single PID, rejected AT commands),
   STN1110, slow BLE (20-byte chunks), tiny buffer, unstable link that drops after 18 commands.

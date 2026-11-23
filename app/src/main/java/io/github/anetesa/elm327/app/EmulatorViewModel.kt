@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.anetesa.elm327.AdapterProfile
 import io.github.anetesa.elm327.AdapterProfiles
 import io.github.anetesa.elm327.AudiQ5
+import io.github.anetesa.elm327.ChineseElectricVehicles
 import io.github.anetesa.elm327.Bus
 import io.github.anetesa.elm327.DemoVehicles
 import io.github.anetesa.elm327.ElectricVehicles
@@ -41,6 +42,9 @@ enum class CarChoice(val title: String, val create: () -> Vehicle) {
     ID4("VW ID.4 (MEB, 29-bit battery unit)", { ElectricVehicles.id4() }),
     TESLA_MODEL_3("Tesla Model 3 LR (broadcast CAN, new firmware)", { TeslaModel3.longRange() }),
     TESLA_MODEL_3_2020("Tesla Model 3 LR (broadcast CAN, 2020 firmware)", { TeslaModel3.longRange(TeslaModel3.EnergyLayout.BITS_11) }),
+    MG5("MG5 Long Range (battery unit 7E5, cells by module)", { ChineseElectricVehicles.mg5() }),
+    BYD_ATTO_3("BYD Atto 3 (battery unit 7E7, little-endian)", { ChineseElectricVehicles.atto3() }),
+    GEOMETRY_C("Geely Geometry C (broadcast CAN, big-endian)", { ChineseElectricVehicles.geometryC() }),
 }
 
 /** The real VIN from local.properties when there is one. */
