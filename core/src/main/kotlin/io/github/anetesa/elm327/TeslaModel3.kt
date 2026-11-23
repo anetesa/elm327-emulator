@@ -51,6 +51,11 @@ object TeslaModel3 {
             broadcast = mapOf(
                 // HV bus: pack voltage and the smoothed current (signed, ×−0.1): standing, 1.5 A out of the pack
                 0x132 to { _ -> listOf(frame(0 to 16 to (packVolts / 0.01), 16 to 16 to (1.5 / -0.1))) },
+                // The VIN in three pages (first byte): 0x10 zeros and the first 3 characters, 0x12 the next 7, 0x11 the last 7
+                0x405 to { _ ->
+                    val vin = "5YJ3E7EB0LF000000".map { it.code }
+                    listOf(listOf(0x10, 0, 0, 0, 0) + vin.take(3), listOf(0x12) + vin.subList(3, 10), listOf(0x11) + vin.takeLast(7))
+                },
                 // Odometer, 0.001 km, a four-byte message: 48 210 km
                 0x3B6 to { _ -> listOf(frame(0 to 32 to 48_210_000.0).take(4)) },
                 // State of charge: min, displayed, max, average, and the pack's energy when new

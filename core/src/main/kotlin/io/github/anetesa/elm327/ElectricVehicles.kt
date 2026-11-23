@@ -81,6 +81,14 @@ object ElectricVehicles {
                     "2104" to { _ -> listOf(0x61, 0x04) + temperatures },
                 ) + if (ze1) mapOf<String, (Double) -> List<Int>>("2161" to { _ -> listOf(0x61, 0x61, 0x00, 0x00) + word((pack.stateOfHealth * 100).roundToInt()) }) else emptyMap(),
             ),
+            // The charger unit knows the VIN (KWP 21 81): 17 ASCII characters and two zeros, as OVMS reads it
+            otherUnits = listOf(
+                BatteryUnit(
+                    requestId = "797",
+                    responseId = "79A",
+                    answers = mapOf<String, (Double) -> List<Int>>("2181" to { _ -> listOf(0x61, 0x81) + vin.map { it.code } + listOf(0, 0) }),
+                ),
+            ),
         )
     }
 
@@ -202,7 +210,11 @@ object ElectricVehicles {
                 BatteryUnit(
                     requestId = "710",
                     responseId = "77A",
-                    answers = mapOf<String, (Double) -> List<Int>>("222AB2" to { _ -> did(0x2AB2, word(74.6 / 0.05) + listOf(0, 0)) }),
+                    answers = mapOf<String, (Double) -> List<Int>>(
+                        "222AB2" to { _ -> did(0x2AB2, word(74.6 / 0.05) + listOf(0, 0)) },
+                        // The standard UDS identifier: the VIN in ASCII
+                        "22F190" to { _ -> did(0xF190, "WVGZZZE2ZMP000000".map { it.code }) },
+                    ),
                 ),
             ),
         )
