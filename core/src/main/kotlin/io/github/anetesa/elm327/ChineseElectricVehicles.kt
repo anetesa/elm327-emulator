@@ -128,6 +128,38 @@ object ChineseElectricVehicles {
         )
     }
 
+    /**
+     * XPeng G6 Long Range (2024): answers OBD; the battery unit on 704 → 784 (UDS 22 11xx) as laid out in
+     * stevelea/xpcardata: charge, SOH 96.4 %, voltage, current, extreme cells and temperatures, odometer.
+     */
+    fun xpengG6(): Vehicle {
+        val pack = ElectricVehicles.Pack(72.5, 96.4, 104, 3.87, 61, 3.84, listOf(18, 20, 22, 21))
+        fun did(id: Int, data: List<Int>) = listOf(0x62, id shr 8, id and 0xFF) + data
+        fun cells(t: Double) = (0 until pack.cells).map { pack.cell(it, t) }
+        return Vehicle(
+            bus = Bus.CAN,
+            vin = "LJVAA4NA0RT000000",
+            pids = mapOf(0x0D to { _ -> listOf(0) }, 0x51 to { _ -> listOf(0x08) }),
+            battery = BatteryUnit(
+                requestId = "704",
+                responseId = "784",
+                answers = mapOf<String, (Double) -> List<Int>>(
+                    "221109" to { _ -> did(0x1109, word((pack.stateOfCharge * 10).roundToInt())) },
+                    "22110A" to { _ -> did(0x110A, word((pack.stateOfHealth * 10).roundToInt())) },
+                    "221101" to { t -> did(0x1101, word((pack.packVolts(t) * 10).roundToInt())) },
+                    // 0.5 A per step, 1600 A is zero
+                    "221103" to { t -> did(0x1103, word(((DriveCycle.current(t) + 1600) * 2).roundToInt())) },
+                    "221105" to { t -> did(0x1105, word((cells(t).max() * 1000).roundToInt())) },
+                    "221106" to { t -> did(0x1106, word((cells(t).min() * 1000).roundToInt())) },
+                    "221107" to { _ -> did(0x1107, listOf(pack.temperatures.max() + 40)) },
+                    "221108" to { _ -> did(0x1108, listOf(pack.temperatures.min() + 40)) },
+                    "220101" to { _ -> did(0x0101, listOf(0x00, 0x30, 0x39)) }, // 12 345 km
+                    "1902FF" to { _ -> NO_FAULT_CODES },
+                ),
+            ),
+        )
+    }
+
     /** An 8-byte frame of big-endian ("@0" in a DBC) signals: (start bit = the most significant one, length) → raw. */
     private fun motorola(vararg signals: Pair<Pair<Int, Int>, Double>): List<Int> {
         val data = IntArray(8)

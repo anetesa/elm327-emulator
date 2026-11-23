@@ -50,6 +50,11 @@ parser.
   - BYD Atto 3: OBD, BMS `7E7`/`7EF` (`22 00xx`, little-endian: charge, voltage, current, min/max temperature).
   - Geely Geometry C: OBD, and the battery broadcasts on the connector's CAN (`17A`, `250`, `3F1`, big-endian
     signals), heard in monitor mode.
+  - XPeng G6: OBD, BMS `704`/`784` (`22 11xx`: charge, SOH, voltage, current, min/max cell and temperature,
+    odometer), as in stevelea/xpcardata.
+  - Renault Zoe ZE50: no OBD; LBC on 29-bit `18DADBF1`/`18DAF1DB` (`22 9xxx`: charge, SOH, voltage, current, 96
+    cells, 12 module temperatures, lifetime energy), odometer at the EVC `18DADAF1`, VIN at the body unit
+    `745`/`765` (flow control must be set: the reply is not "request + 8").
   - Tesla Model 3 Long Range: no OBD; the car broadcasts (`132`, `292`, `332`, `352`, `401`, `3D2`, `3B6`)
     and is heard in monitor mode (`ATMA` with `ATCRA`, stopped by any character), with the energy message
     in the 2020 or the newer multiplexed layout.

@@ -40,5 +40,18 @@ class ChineseElectricVehiclesTest {
         assertTrue(elm.lines("0100").any { it.startsWith("41") }, "it answers OBD as well")
     }
 
+    @Test
+    fun `the XPeng battery unit answers on 784`() {
+        val elm = elm(ChineseElectricVehicles.xpengG6()).apply { listOf("ATSH704", "ATCRA784").forEach(::execute) }
+        assertEquals("62110A03C4", elm.lines("22110A").single(), "SOH 96.4 % × 10")
+    }
+
+    @Test
+    fun `the Zoe battery unit needs 29-bit ids`() {
+        val elm = elm(RenaultZoe.ze50())
+        listOf("ATSP7", "ATCP18", "ATSHDADBF1", "ATCRA18DAF1DB").forEach { elm.execute(it) }
+        assertEquals("629003" + "2422", elm.lines("229003").single(), "SOH 92.5 % × 100")
+    }
+
     private fun execute(elm: Elm327, vararg commands: String) = commands.forEach { elm.execute(it) }
 }

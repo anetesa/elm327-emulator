@@ -16,6 +16,7 @@ import io.github.anetesa.elm327.ElectricVehicles
 import io.github.anetesa.elm327.TeslaModel3
 import io.github.anetesa.elm327.ElmSession
 import io.github.anetesa.elm327.ObdStandard
+import io.github.anetesa.elm327.RenaultZoe
 import io.github.anetesa.elm327.SessionEvent
 import io.github.anetesa.elm327.Vehicle
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,6 +46,8 @@ enum class CarChoice(val title: String, val create: () -> Vehicle) {
     MG5("MG5 Long Range (battery unit 7E5, cells by module)", { ChineseElectricVehicles.mg5() }),
     BYD_ATTO_3("BYD Atto 3 (battery unit 7E7, little-endian)", { ChineseElectricVehicles.atto3() }),
     GEOMETRY_C("Geely Geometry C (broadcast CAN, big-endian)", { ChineseElectricVehicles.geometryC() }),
+    XPENG_G6("XPeng G6 (battery unit 704)", { ChineseElectricVehicles.xpengG6() }),
+    ZOE("Renault Zoe ZE50 (no OBD, 29-bit battery unit)", { RenaultZoe.ze50() }),
 }
 
 /** The real VIN from local.properties when there is one. */
