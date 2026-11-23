@@ -117,7 +117,7 @@ class Elm327(
         cmd.startsWith("ST") -> Reply.Text(if (cmd == "STI") profile.stnId ?: "?" else "?")
         !cmd.isHex() || cmd.length % 2 != 0 -> Reply.Text("?")
         !busMatches() -> Reply.Text(SEARCHING, UNABLE_TO_CONNECT)
-        batteryAddressed() -> battery(cmd)
+        addressedUnit() != null -> battery(cmd, addressedUnit()!!)
         else -> connect(obd(cmd))
     }
 
@@ -221,18 +221,15 @@ class Elm327(
     /** The id a request goes to now: on 29-bit CAN the priority (ATCP) and the three header bytes. */
     private val requestId get() = if (extendedIds) priority + requestHeader.takeLast(EXTENDED_HEADER_DIGITS) else requestHeader
 
-    /** The request is addressed to the battery unit, on the kind of ids it uses. */
-    private fun batteryAddressed(): Boolean {
-        val unit = vehicle.battery ?: return false
-        return unit.extended == extendedIds && requestId == unit.requestId
-    }
+    /** The unit the request is addressed to (the battery or another one), on the kind of ids it uses. */
+    private fun addressedUnit(): BatteryUnit? =
+        (listOfNotNull(vehicle.battery) + vehicle.otherUnits).firstOrNull { it.extended == extendedIds && requestId == it.requestId }
 
     /**
      * The battery unit answers; the adapter prints it only when it listens on the unit's id, and the whole of
      * a long reply only when its flow control frame reached the unit.
      */
-    private fun battery(cmd: String): Reply {
-        val unit = vehicle.battery!!
+    private fun battery(cmd: String, unit: BatteryUnit): Reply {
         val heard = receiveFilter?.equals(unit.responseId) ?: (!unit.extended && unit.responseId in AUTO_RECEIVED)
         if (!heard) return NO_DATA
         val payload = unit.answer(cmd, elapsedSeconds())

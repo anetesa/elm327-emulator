@@ -91,6 +91,7 @@ object ElectricVehicles {
         vin = "KMHK581G0LU000000",
         pack = Pack(71.0, 94.2, 98, 3.92, 50, 3.88, listOf(21, 22, 22, 21)),
         cellPages = listOf("02", "03", "04"),
+        lifetime = Lifetime(9_234.5, 8_987.1, 1_520),
     )
 
     /** Hyundai Ioniq 5 77 kWh (2022, E-GMP): 192 cells on six pages. */
@@ -98,9 +99,13 @@ object ElectricVehicles {
         vin = "KMHKN81EFNU000000",
         pack = Pack(55.0, 97.1, 192, 3.81, 140, 3.78, listOf(24, 25, 25, 24)),
         cellPages = listOf("02", "03", "04", "0A", "0B", "0C"),
+        lifetime = Lifetime(5_870.3, 5_702.8, 960),
     )
 
-    private fun hyundaiKia(vin: String, pack: Pack, cellPages: List<String>): Vehicle {
+    /** What the battery has been through: energy in and out over its life, hours in operation. */
+    class Lifetime(val chargedKwh: Double, val dischargedKwh: Double, val hours: Int)
+
+    private fun hyundaiKia(vin: String, pack: Pack, cellPages: List<String>, lifetime: Lifetime): Vehicle {
         fun main(t: Double): List<Int> {
             val d = MutableList(54) { 0 }
             d[4] = (pack.stateOfCharge * 2).roundToInt()
@@ -114,6 +119,10 @@ object ElectricVehicles {
             d[24] = volts.indexOf(volts.max()) + 1
             d[25] = (volts.min() * 50).roundToInt()
             d[26] = pack.weakCell + 1
+            // Lifetime counters (OVMS): energy charged and discharged in 0.1 kWh, operating time in seconds
+            put(d, 38, 4, (lifetime.chargedKwh * 10).roundToInt())
+            put(d, 42, 4, (lifetime.dischargedKwh * 10).roundToInt())
+            put(d, 46, 4, lifetime.hours * 3600)
             return listOf(0x62, 0x01, 0x01) + d
         }
         fun health(): List<Int> {
@@ -150,24 +159,61 @@ object ElectricVehicles {
 
     // --- VW MEB: BMS on 29-bit ids 17FC007B → 17FE007B; over OBD only charge and voltage are known
 
-    /** VW ID.4 77 kWh (2021): no OBD answers on 11-bit, the battery unit on 29-bit ids. */
+    /**
+     * VW ID.4 77 kWh (2021): no OBD answers on 11-bit; the battery unit and the odometer on 29-bit ids, the
+     * pack's energy now at the gateway (11-bit 710 → 77A). Identifiers and scales as in evDash (MIT) and the
+     * WiCAN MEB profile: 96 cells, one weaker; 74.6 of 77 kWh left after 41 000 km.
+     */
     fun id4(): Vehicle {
-        val pack = Pack(64.0, 0.0, 96, 3.85, 0, 3.85, emptyList())
+        val pack = Pack(64.0, 0.0, 96, 3.85, 41, 3.812, listOf(19, 20, 21, 20))
+        fun did(id: Int, data: List<Int>) = listOf(0x62, id shr 8, id and 0xFF) + data
+        val bms = mutableMapOf<String, (Double) -> List<Int>>(
+            "22028C" to { _ -> did(0x028C, listOf((pack.stateOfCharge * 2.5).roundToInt())) },
+            "221E3B" to { _ -> did(0x1E3B, word((pack.packVolts * 4).roundToInt())) },
+            // 150000 is zero, 0.01 A per step, below it the pack gives current: standing, 2.4 A out for the 12 V side
+            "221E3D" to { _ -> did(0x1E3D, long(150_000 - 240)) },
+            "221E33" to { t -> did(0x1E33, word(((0 until pack.cells).maxOf { pack.cell(it, t) }) * 4096)) },
+            "221E34" to { t -> did(0x1E34, word(((0 until pack.cells).minOf { pack.cell(it, t) }) * 4096)) },
+            "221E0E" to { _ -> did(0x1E0E, word(pack.temperatures.max() * 64.0)) },
+            "221E0F" to { _ -> did(0x1E0F, word(pack.temperatures.min() * 64.0)) },
+            // Lifetime energy in 1/8583.07 kWh: 8 bytes of other counters, then charged, then discharged (negative)
+            "221E32" to { _ ->
+                did(0x1E32, List(8) { 0 } + long((11_840.0 * MEB_ENERGY_UNITS).toLong()) + long(-(11_310.0 * MEB_ENERGY_UNITS).toLong()))
+            },
+        )
+        for (id in 0x40..0xAB) {
+            val cell = id - 0x40
+            bms["221E" + id.toString(16).uppercase()] = { t ->
+                did(0x1E00 + id, if (cell < pack.cells) word((pack.cell(cell, t) - 1) * 1000) else listOf(0x0F, 0xFE))
+            }
+        }
         return Vehicle(
             bus = Bus.CAN,
             vin = "WVGZZZE2ZMP000000",
             pids = emptyMap(),
             answersObd = false,
-            battery = BatteryUnit(
-                requestId = "17FC007B",
-                responseId = "17FE007B",
-                answers = mapOf<String, (Double) -> List<Int>>(
-                    "22028C" to { _ -> listOf(0x62, 0x02, 0x8C, (pack.stateOfCharge * 2.5).roundToInt()) },
-                    "221E3B" to { _ -> listOf(0x62, 0x1E, 0x3B) + word((pack.packVolts * 4).roundToInt()) },
+            battery = BatteryUnit(requestId = "17FC007B", responseId = "17FE007B", answers = bms),
+            otherUnits = listOf(
+                BatteryUnit(
+                    requestId = "17FC0076",
+                    responseId = "17FE0076",
+                    answers = mapOf<String, (Double) -> List<Int>>("22295A" to { _ -> did(0x295A, listOf(0x00, 0xA0, 0x28)) }), // 41 000 km
+                ),
+                BatteryUnit(
+                    requestId = "710",
+                    responseId = "77A",
+                    answers = mapOf<String, (Double) -> List<Int>>("222AB2" to { _ -> did(0x2AB2, word(74.6 / 0.05) + listOf(0, 0)) }),
                 ),
             ),
         )
     }
+
+    private const val MEB_ENERGY_UNITS = 8583.07123641215
+
+    private fun word(value: Double) = word(value.roundToInt())
+
+    /** Four bytes, big-endian (two's complement for a negative value). */
+    private fun long(value: Long) = (3 downTo 0).map { (value shr (it * 8) and 0xFF).toInt() }
 
     /** Writes [value] big-endian into [size] bytes at [at]. */
     private fun put(bytes: MutableList<Int>, at: Int, size: Int, value: Int) {

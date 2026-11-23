@@ -49,8 +49,10 @@ object TeslaModel3 {
             pids = emptyMap(),
             answersObd = false,
             broadcast = mapOf(
-                // HV bus: pack voltage, standing current about zero
-                0x132 to { _ -> listOf(frame(0 to 16 to (packVolts / 0.01), 16 to 16 to 0.0)) },
+                // HV bus: pack voltage and the smoothed current (signed, ×−0.1): standing, 1.5 A out of the pack
+                0x132 to { _ -> listOf(frame(0 to 16 to (packVolts / 0.01), 16 to 16 to (1.5 / -0.1))) },
+                // Odometer, 0.001 km, a four-byte message: 48 210 km
+                0x3B6 to { _ -> listOf(frame(0 to 32 to 48_210_000.0).take(4)) },
                 // State of charge: min, displayed, max, average, and the pack's energy when new
                 0x292 to { _ -> listOf(frame(0 to 10 to soc * 10 - 3, 10 to 10 to soc * 10, 20 to 10 to soc * 10 + 3, 30 to 10 to soc * 10, 40 to 10 to newKwh * 10, 50 to 8 to 60.0)) },
                 0x352 to { _ -> energy() },
