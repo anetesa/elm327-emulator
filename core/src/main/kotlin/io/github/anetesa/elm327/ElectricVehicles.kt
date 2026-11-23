@@ -197,7 +197,11 @@ object ElectricVehicles {
             battery = BatteryUnit(
                 requestId = "7E4",
                 responseId = "7EC",
-                answers = mapOf<String, (Double) -> List<Int>>("220101" to { t -> main(t) }, "220105" to { _ -> health() }) +
+                answers = mapOf<String, (Double) -> List<Int>>(
+                    "220101" to { t -> main(t) },
+                    "220105" to { _ -> health() },
+                    "1902FF" to { _ -> NO_FAULT_CODES },
+                ) +
                     cellPages.mapIndexed { i, id -> "2201$id" to page(i, id) },
             ),
         )
@@ -226,6 +230,8 @@ object ElectricVehicles {
             "221E32" to { _ ->
                 did(0x1E32, List(8) { 0 } + long((11_840.0 * MEB_ENERGY_UNITS).toLong()) + long(-(11_310.0 * MEB_ENERGY_UNITS).toLong()))
             },
+            // UDS 19 02 (codes by status mask): P0A7F "battery pack deterioration", pending — the weak cell
+            "1902FF" to { _ -> listOf(0x59, 0x02, 0xFF, 0x0A, 0x7F, 0x00, 0x24) },
         )
         for (id in 0x40..0xAB) {
             val cell = id - 0x40
@@ -252,6 +258,7 @@ object ElectricVehicles {
                         "222AB2" to { _ -> did(0x2AB2, word(74.6 / 0.05) + listOf(0, 0)) },
                         // The standard UDS identifier: the VIN in ASCII
                         "22F190" to { _ -> did(0xF190, "WVGZZZE2ZMP000000".map { it.code }) },
+                        "1902FF" to { _ -> NO_FAULT_CODES },
                     ),
                 ),
             ),
@@ -259,6 +266,9 @@ object ElectricVehicles {
     }
 
     private const val MEB_ENERGY_UNITS = 8583.07123641215
+
+    /** A positive answer to UDS 19 02 FF with no codes in it. */
+    private val NO_FAULT_CODES = listOf(0x59, 0x02, 0xFF)
 
     private fun word(value: Double) = word(value.roundToInt())
 

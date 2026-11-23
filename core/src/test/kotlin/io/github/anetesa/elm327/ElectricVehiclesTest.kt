@@ -73,6 +73,7 @@ class ElectricVehiclesTest {
         listOf("ATSP7", "ATCP17", "ATSHFC007B", "ATCRA17FE007B").forEach(elm::execute)
         assertEquals("62028CA0", elm.lines("22028C").single(), "64 % × 2.5")
         assertEquals("621E3B05C6", elm.lines("221E3B").single(), "369.6 V × 4")
+        assertEquals("5902FF0A7F0024", elm.lines("1902FF").single(), "P0A7F pending in the BMS")
         elm.execute("ATH1")
         assertTrue(elm.lines("22028C").single().startsWith("17FE007B"), "headers show the battery unit's id")
     }
