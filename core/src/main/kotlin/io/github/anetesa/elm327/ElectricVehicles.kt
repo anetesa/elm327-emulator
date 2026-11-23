@@ -8,6 +8,26 @@ import kotlin.math.sin
  * project (vehicle_nissanleaf, vehicle_kianiroev, vehicle_hyundai_ioniq5; MIT) and community PID lists
  * for VW MEB; the values are made up but plausible for a used car, with one weaker cell in each pack.
  */
+/**
+ * What the car does while it is read: standing (the 12 V side draws a couple of amps), then every 30 s a hard
+ * acceleration for 6 s up to 350 A out of the pack — so a "battery under load" recording has something to show.
+ */
+object DriveCycle {
+    private const val PERIOD_S = 30.0
+    private const val STANDING_S = 24.0
+    private const val STANDING_A = 2.4
+    private const val PEAK_A = 350.0
+
+    fun current(t: Double): Double {
+        val phase = t % PERIOD_S - STANDING_S
+        if (phase < 0) return STANDING_A
+        // Up for 2 s, hold, back down over the last second
+        val rise = (phase / 2).coerceAtMost(1.0)
+        val fall = ((PERIOD_S - STANDING_S - phase) / 1).coerceAtMost(1.0)
+        return STANDING_A + (PEAK_A - STANDING_A) * minOf(rise, fall)
+    }
+}
+
 @Suppress("MagicNumber") // raw bytes, laid out as the battery units send them
 object ElectricVehicles {
 
@@ -20,9 +40,27 @@ object ElectricVehicles {
         val weakCell: Int,
         val weakCellVolts: Double,
         val temperatures: List<Int>,
+        /** The car reports its current, so it is driven through [DriveCycle]; a Leaf does not, and stands. */
+        private val driven: Boolean = true,
     ) {
-        fun cell(i: Int, t: Double) = if (i == weakCell) weakCellVolts else cellVolts + 0.002 * sin(i + t / 30)
+        private fun current(t: Double) = if (driven) DriveCycle.current(t) else 0.0
+
+        /** A cell under the current of the drive cycle: the weak one also has a higher resistance. */
+        fun cell(i: Int, t: Double): Double {
+            val rest = if (i == weakCell) weakCellVolts else cellVolts + 0.002 * sin(i + t / 30)
+            return rest - current(t) * CELL_OHMS * (if (i == weakCell) WEAK_CELL_RESISTANCE else 1.0)
+        }
+
+        /** Rest voltage of the whole pack (Leaf, which has no current). */
         val packVolts get() = cellVolts * cells
+
+        /** Pack voltage under the current of the drive cycle. */
+        fun packVolts(t: Double) = packVolts - current(t) * CELL_OHMS * cells
+
+        private companion object {
+            const val CELL_OHMS = 0.0008
+            const val WEAK_CELL_RESISTANCE = 1.25
+        }
     }
 
     // --- Nissan Leaf: LBC 79B → 7BB, KWP groups 21 01 (pack), 02 (cells), 04 (temperatures), 61 (SOH, ZE1)
@@ -30,7 +68,7 @@ object ElectricVehicles {
     /** Nissan Leaf 30 kWh (AZE0, 2016): no OBD at all; SOH only as an estimate from Ah (80 Ah when new). */
     fun leaf2016() = leaf(
         vin = "SJNFAAZE0U6000000",
-        pack = Pack(62.5, 89.5, 96, 3.94, 37, 3.902, listOf(14, 15, 15, 14)),
+        pack = Pack(62.5, 89.5, 96, 3.94, 37, 3.902, listOf(14, 15, 15, 14), driven = false),
         newAh = 80.0,
         ze1 = false,
     )
@@ -38,7 +76,7 @@ object ElectricVehicles {
     /** Nissan Leaf 40 kWh (ZE1, 2019): reports its SOH itself in group 61. */
     fun leaf2019() = leaf(
         vin = "SJNFAAZE1U0000000",
-        pack = Pack(80.4, 93.0, 96, 4.02, 61, 3.991, listOf(18, 19, 19, 18)),
+        pack = Pack(80.4, 93.0, 96, 4.02, 61, 3.991, listOf(18, 19, 19, 18), driven = false),
         newAh = 115.0,
         ze1 = true,
     )
@@ -117,8 +155,8 @@ object ElectricVehicles {
         fun main(t: Double): List<Int> {
             val d = MutableList(54) { 0 }
             d[4] = (pack.stateOfCharge * 2).roundToInt()
-            put(d, 10, 2, 0xFFF6) // −1.0 A: standing, the 12 V system draws a little
-            put(d, 12, 2, (pack.packVolts * 10).roundToInt())
+            put(d, 10, 2, (DriveCycle.current(t) * 10).roundToInt() and 0xFFFF) // 0.1 A, above zero is discharge
+            put(d, 12, 2, (pack.packVolts(t) * 10).roundToInt())
             d[14] = pack.temperatures.max()
             d[15] = pack.temperatures.min()
             pack.temperatures.forEachIndexed { i, v -> d[16 + i] = v }
@@ -177,9 +215,9 @@ object ElectricVehicles {
         fun did(id: Int, data: List<Int>) = listOf(0x62, id shr 8, id and 0xFF) + data
         val bms = mutableMapOf<String, (Double) -> List<Int>>(
             "22028C" to { _ -> did(0x028C, listOf((pack.stateOfCharge * 2.5).roundToInt())) },
-            "221E3B" to { _ -> did(0x1E3B, word((pack.packVolts * 4).roundToInt())) },
-            // 150000 is zero, 0.01 A per step, below it the pack gives current: standing, 2.4 A out for the 12 V side
-            "221E3D" to { _ -> did(0x1E3D, long(150_000 - 240)) },
+            "221E3B" to { t -> did(0x1E3B, word((pack.packVolts(t) * 4).roundToInt())) },
+            // 150000 is zero, 0.01 A per step, below it the pack gives current
+            "221E3D" to { t -> did(0x1E3D, long(150_000 - (DriveCycle.current(t) * 100).toLong())) },
             "221E33" to { t -> did(0x1E33, word(((0 until pack.cells).maxOf { pack.cell(it, t) }) * 4096)) },
             "221E34" to { t -> did(0x1E34, word(((0 until pack.cells).minOf { pack.cell(it, t) }) * 4096)) },
             "221E0E" to { _ -> did(0x1E0E, word(pack.temperatures.max() * 64.0)) },

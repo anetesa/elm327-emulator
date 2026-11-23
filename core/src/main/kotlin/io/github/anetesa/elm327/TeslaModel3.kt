@@ -23,8 +23,10 @@ object TeslaModel3 {
         val remaining = buffer + (fullKwh - buffer) * soc / 100
         val bricks = 96
         val weak = 52
-        fun brick(i: Int, t: Double) = if (i == weak) 3.931 else 3.952 + 0.001 * sin(i + t)
-        val packVolts = (0 until bricks).sumOf { brick(it, 0.0) }
+        // Under the current of the drive cycle; the weak brick also has a higher resistance
+        fun brick(i: Int, t: Double) =
+            (if (i == weak) 3.931 else 3.952 + 0.001 * sin(i + t)) - DriveCycle.current(t) * 0.0008 * (if (i == weak) 1.25 else 1.0)
+        fun packVolts(t: Double) = (0 until bricks).sumOf { brick(it, t) }
 
         fun energy(): List<List<Int>> = when (layout) {
             EnergyLayout.BITS_11 -> listOf(
@@ -49,8 +51,8 @@ object TeslaModel3 {
             pids = emptyMap(),
             answersObd = false,
             broadcast = mapOf(
-                // HV bus: pack voltage and the smoothed current (signed, ×−0.1): standing, 1.5 A out of the pack
-                0x132 to { _ -> listOf(frame(0 to 16 to (packVolts / 0.01), 16 to 16 to (1.5 / -0.1))) },
+                // HV bus: pack voltage and the smoothed current (signed, ×−0.1), following the drive cycle
+                0x132 to { t -> listOf(frame(0 to 16 to (packVolts(t) / 0.01), 16 to 16 to (DriveCycle.current(t) / -0.1))) },
                 // The VIN in three pages (first byte): 0x10 zeros and the first 3 characters, 0x12 the next 7, 0x11 the last 7
                 0x405 to { _ ->
                     val vin = "5YJ3E7EB0LF000000".map { it.code }
