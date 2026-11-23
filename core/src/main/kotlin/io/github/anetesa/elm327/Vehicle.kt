@@ -73,10 +73,20 @@ class Vehicle(
         private set
     private var cleared = false
 
+    /** Fuel type "electric" in PID 51. */
+    private val electric: Boolean get() = pids[0x51]?.invoke(0.0) == listOf(FUEL_ELECTRIC)
+
     /** Raw bytes of [pid] at [t] seconds, or null when the car does not support it. */
     fun pidBytes(pid: Int, t: Double): List<Int>? = when {
         pid % BLOCK == 0 -> maskOf(pids.keys + 0x01, pid)
         // After clearing codes the monitors are incomplete and the "since clear" counters restart
+        // An electric car has no engine monitors: only the comprehensive components one
+        pid == 0x01 && electric -> listOf(
+            (if (stored.isNotEmpty()) MIL_ON else 0) or stored.size,
+            if (cleared) COMPONENTS_INCOMPLETE else COMPONENTS_COMPLETE,
+            0,
+            0,
+        )
         pid == 0x01 -> listOf(
             (if (stored.isNotEmpty()) MIL_ON else 0) or stored.size,
             if (cleared) COMMON_INCOMPLETE else COMMON_COMPLETE,
@@ -131,6 +141,11 @@ class Vehicle(
         /** Byte B of the status: misfire, fuel system and components monitors — complete / incomplete. */
         const val COMMON_COMPLETE = 0x07
         const val COMMON_INCOMPLETE = 0x77
+
+        /** Byte B with only the comprehensive components monitor (bit 2), complete or not (bit 6). */
+        const val COMPONENTS_COMPLETE = 0x04
+        const val COMPONENTS_INCOMPLETE = 0x44
+        const val FUEL_ELECTRIC = 0x08
 
         /** Catalyst, evaporative system, oxygen sensors and their heaters, EGR. */
         const val SPARK_MONITORS = 0xE5

@@ -40,7 +40,7 @@ parser.
     with 96 cells.
   - Hyundai Kona Electric 64 kWh and Ioniq 5 77 kWh (E-GMP, 192 cells): OBD with fuel type "electric",
     BMS `7E4`/`7EC`, `22 01 01/05` and cell pages; current and lifetime energy and hours in `22 01 01`;
-    no fault codes (`19 02 FF`).
+    no fault codes (`19 02 FF`); readiness (`01 01`) shows only the comprehensive components monitor.
   - VW ID.4: no OBD; BMS on `17FC007B`/`17FE007B` (charge, voltage, current, 96 cells one by one,
     min/max cell and temperature, lifetime energy), odometer unit `17FC0076`, and the pack's energy now
     at the gateway (`710`/`77A`, 11-bit). Fault codes `19 02 FF`: the BMS holds P0A7F as pending, the

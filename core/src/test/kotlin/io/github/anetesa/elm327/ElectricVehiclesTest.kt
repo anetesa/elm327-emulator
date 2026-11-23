@@ -85,4 +85,10 @@ class ElectricVehiclesTest {
         listOf("ATAR", "ATFCSM0", "ATSH7DF").forEach(elm::execute)
         assertEquals("410D00", elm.lines("010D").single())
     }
+
+    @Test
+    fun `an electric car reports only the comprehensive components monitor`() {
+        val elm = elm(ElectricVehicles.konaElectric())
+        assertEquals("41010004" + "0000", elm.lines("0101").last().replace(" ", ""), "after SEARCHING…")
+    }
 }
