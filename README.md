@@ -68,7 +68,7 @@ parser.
 ## Architecture
 
 ```
-core/   pure Kotlin/JVM, no Android
+core/   common Kotlin (jvm, iosArm64, iosSimulatorArm64), no Android
   Elm327          command interpreter: settings, protocol search, OBD services, formatting
   Vehicle         the car: PIDs over time, codes, freeze frame, Mode 06 and Mode 09 data
   DemoVehicles    a ready-made petrol car (CAN, K-Line or OBD on UDS)
@@ -81,7 +81,7 @@ app/    Android
 
 The interpreter knows nothing about transports and the transports know nothing about OBD: each
 server only moves bytes between its socket and an `ElmSession`. The core is covered by unit tests
-(`./gradlew :core:test`).
+(`./gradlew :core:jvmTest`).
 
 ## Usage
 
@@ -98,7 +98,7 @@ server only moves bytes between its socket and an `ElmSession`. The core is cove
 ## Build
 
 ```
-./gradlew :core:test :app:assembleDebug
+./gradlew :core:jvmTest :app:assembleDebug
 ```
 
 Requires JDK 17+ and the Android SDK (compile SDK 37).

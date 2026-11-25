@@ -1,6 +1,5 @@
 package io.github.anetesa.elm327
 
-import java.util.Locale
 import kotlin.time.TimeSource
 
 /** The emulated link went down (see [AdapterProfile.dropAfterCommands]). */
@@ -105,6 +104,9 @@ class Elm327(
         class Unit(val payload: List<Int>, val canId: String, val firstFrameOnly: Boolean) : Reply
     }
 
+    /** «13.9V» from 139 tenths, the way the chip prints the battery voltage. */
+    private fun volts(tenths: Int) = "${tenths / 10}.${tenths % 10}V"
+
     private fun Reply.render(): List<String> = when (this) {
         is Reply.Text -> lines.toList()
         is Reply.Ecu -> messages.flatMap { if (vehicle.bus == Bus.CAN) canFrames(it) else listOf(kLine(it)) }
@@ -151,7 +153,7 @@ class Elm327(
             }
             arg == "I" -> Reply.Text(profile.banner)
             arg == "@1" -> Reply.Text(profile.description ?: "?")
-            arg == "RV" -> Reply.Text(String.format(Locale.ROOT, "%.1fV", VOLTAGE + (commands % 3) * 0.1))
+            arg == "RV" -> Reply.Text(volts(VOLTAGE_TENTHS + commands % 3))
             arg == "DP" -> Reply.Text((if (protocol == "0") "AUTO, " else "") + vehicle.bus.protocolName)
             arg == "DPN" -> Reply.Text((if (protocol == "0") "A" else "") + vehicle.bus.protocolNumber)
             arg == "AR" || arg == "CRA" -> {
@@ -435,7 +437,8 @@ class Elm327(
         /** testFailed + confirmed: the fault is present now. */
         const val STATUS_CONFIRMED_ACTIVE = 0x09
         val KLINE_HEADER = listOf(0x48, 0x6B, 0x10)
-        const val VOLTAGE = 13.9
+        /** 13.9 V, read in tenths of a volt. */
+        const val VOLTAGE_TENTHS = 139
         const val HEX = 16
         const val MAX_PIDS = 6
         const val CAN_FRAME_BYTES = 8
