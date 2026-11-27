@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
@@ -33,7 +34,18 @@ class ClassicServer(private val adapter: BluetoothAdapter) : LinkServer {
                     clients += client
                     val name = client.remoteDevice.name ?: client.remoteDevice.address
                     launch {
-                        serveStream(kind, name, client.inputStream, client.outputStream, host) {
+                        serveStream(
+                            kind,
+                            name,
+                            host,
+                            read = { buffer -> withContext(Dispatchers.IO) { client.inputStream.read(buffer) } },
+                            write = { bytes ->
+                                withContext(Dispatchers.IO) {
+                                    client.outputStream.write(bytes)
+                                    client.outputStream.flush()
+                                }
+                            },
+                        ) {
                             runCatching { client.close() }
                             clients -= client
                             if (server != null) host.status(kind, listening())

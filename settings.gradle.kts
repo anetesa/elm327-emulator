@@ -13,5 +13,8 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "elm327-emulator"
+// core: the adapter and the cars (common Kotlin); shared: the Compose Multiplatform app and the transports;
+// androidApp: the Android entry point. The iOS app (iosApp) embeds shared as the framework «Shared».
 include(":core")
-include(":app")
+include(":shared")
+include(":androidApp")

@@ -1,32 +1,24 @@
 package io.github.anetesa.elm327.app
 
-import android.annotation.SuppressLint
-import android.app.Application
-import android.bluetooth.BluetoothManager
-import android.content.Context
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import io.github.anetesa.elm327.AdapterProfile
 import io.github.anetesa.elm327.AdapterProfiles
 import io.github.anetesa.elm327.AudiQ5
-import io.github.anetesa.elm327.ChineseElectricVehicles
 import io.github.anetesa.elm327.Bus
+import io.github.anetesa.elm327.ChineseElectricVehicles
 import io.github.anetesa.elm327.DemoVehicles
 import io.github.anetesa.elm327.ElectricVehicles
-import io.github.anetesa.elm327.TeslaModel3
 import io.github.anetesa.elm327.ElmSession
 import io.github.anetesa.elm327.ObdStandard
 import io.github.anetesa.elm327.RenaultZoe
 import io.github.anetesa.elm327.SessionEvent
+import io.github.anetesa.elm327.TeslaModel3
 import io.github.anetesa.elm327.Vehicle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import java.net.Inet4Address
-import java.net.NetworkInterface
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import kotlinx.coroutines.launch
 
 /** A car the emulator can play. */
 enum class CarChoice(val title: String, val create: () -> Vehicle) {
@@ -51,27 +43,45 @@ enum class CarChoice(val title: String, val create: () -> Vehicle) {
 }
 
 /** The real VIN from local.properties when there is one. */
-private fun carVin() = BuildConfig.CAR_VIN.ifBlank { "WAUZZZ8R0FA000000" }
+private fun carVin() = BuildInfo.CAR_VIN.ifBlank { "WAUZZZ8R0FA000000" }
 
 data class UiState(
     val profile: AdapterProfile = AdapterProfiles.Genuine,
     val car: CarChoice = CarChoice.CAN,
-    val enabled: Set<TransportKind> = TransportKind.entries.toSet(),
+    val transports: List<TransportKind> = TransportKind.entries,
+    val enabled: Set<TransportKind> = transports.toSet(),
     val running: Boolean = false,
     val statuses: Map<TransportKind, ServerStatus> = emptyMap(),
     val bluetoothName: String? = null,
+    val canRenameBluetooth: Boolean = false,
     val addresses: List<String> = emptyList(),
     /** Newest first. */
     val log: List<String> = emptyList(),
 )
 
-@SuppressLint("MissingPermission") // the activity asks for the Bluetooth permissions before starting
-class EmulatorViewModel(application: Application) : AndroidViewModel(application), ServerHost {
-    private val bluetooth = (application.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)
-    private val _state = MutableStateFlow(UiState(addresses = addresses()))
+/**
+ * The emulator behind the screen: the chosen adapter and car, the running transports and the log. [scope] runs on
+ * the main thread (viewModelScope on Android, MainScope on iOS); the sessions and the log are handled there.
+ */
+class Emulator(private val platform: Platform, private val scope: CoroutineScope) : ServerHost {
+    private val _state = MutableStateFlow(
+        UiState(
+            transports = platform.transports,
+            canRenameBluetooth = platform.canRenameBluetooth,
+            addresses = platform.addresses(),
+        ),
+    )
     val state: StateFlow<UiState> = _state
     private var servers: List<LinkServer> = emptyList()
-    private val time = SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT)
+
+    /** Log lines come from the transports' threads and are added on the main one, in order. */
+    private val lines = Channel<String>(Channel.UNLIMITED)
+
+    init {
+        scope.launch {
+            for (line in lines) _state.update { it.copy(log = (listOf(line) + it.log).take(MAX_LOG)) }
+        }
+    }
 
     fun select(profile: AdapterProfile) = _state.update { it.copy(profile = profile) }
 
@@ -83,32 +93,24 @@ class EmulatorViewModel(application: Application) : AndroidViewModel(application
 
     /** Re-reads what may have changed while the app was in the background: name, addresses. */
     fun refresh() = _state.update {
-        it.copy(bluetoothName = runCatching { bluetooth?.adapter?.name }.getOrNull(), addresses = addresses())
+        it.copy(bluetoothName = runCatching { platform.bluetoothName() }.getOrNull(), addresses = platform.addresses())
     }
 
     fun renameBluetooth() {
-        runCatching { bluetooth?.adapter?.setName(_state.value.profile.bluetoothName) }
+        runCatching { platform.renameBluetooth(_state.value.profile.bluetoothName) }
         refresh()
     }
 
     fun start() {
         if (_state.value.running) return
-        val adapter = bluetooth?.adapter
-        val enabled = _state.value.enabled
+        _state.update { it.copy(log = emptyList()) }
+        val profile = _state.value.profile
         val statuses = mutableMapOf<TransportKind, ServerStatus>()
-        servers = enabled.mapNotNull { kind ->
-            when {
-                kind == TransportKind.WIFI -> TcpServer()
-                adapter == null || !adapter.isEnabled -> {
-                    statuses[kind] = ServerStatus.Failed("Bluetooth is off")
-                    null
-                }
-                kind == TransportKind.CLASSIC -> ClassicServer(adapter)
-                else -> BleServer(getApplication(), bluetooth)
-            }
+        servers = _state.value.transports.filter { it in _state.value.enabled }.mapNotNull { kind ->
+            platform.server(kind, profile) { reason -> statuses[kind] = ServerStatus.Failed(reason) }
         }
-        _state.update { it.copy(running = true, statuses = statuses, addresses = addresses()) }
-        servers.forEach { it.start(viewModelScope, this) }
+        _state.update { it.copy(running = true, statuses = statuses, addresses = platform.addresses()) }
+        servers.forEach { it.start(scope, this) }
     }
 
     fun stop() {
@@ -117,21 +119,18 @@ class EmulatorViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(running = false, statuses = emptyMap()) }
     }
 
-    override fun onCleared() = stop()
-
     override fun status(kind: TransportKind, status: ServerStatus) {
         _state.update { if (it.running) it.copy(statuses = it.statuses + (kind to status)) else it }
     }
 
     override fun log(kind: TransportKind, client: String, text: String) {
-        val line = "${time.format(Date())} ${kind.name} $client: $text"
-        _state.update { it.copy(log = (listOf(line) + it.log).take(MAX_LOG)) }
+        lines.trySend("${platform.clock()} ${kind.name} $client: $text")
     }
 
     override fun openSession(kind: TransportKind, client: String, send: suspend (ByteArray) -> Unit, drop: () -> Unit): ElmSession {
         val state = _state.value
         return ElmSession(
-            viewModelScope,
+            scope,
             state.profile,
             state.car.create(),
             send = send,
@@ -150,12 +149,6 @@ class EmulatorViewModel(application: Application) : AndroidViewModel(application
         val lines = split('\r', '\n').filter { it.isNotBlank() && it != ">" }
         return (if (lines.firstOrNull() == command) lines.drop(1) else lines).joinToString(" | ")
     }
-
-    private fun addresses(): List<String> = runCatching {
-        NetworkInterface.getNetworkInterfaces().toList()
-            .filter { it.isUp && !it.isLoopback }
-            .flatMap { nic -> nic.inetAddresses.toList().filterIsInstance<Inet4Address>().map { "${it.hostAddress} (${nic.name})" } }
-    }.getOrDefault(emptyList())
 
     private companion object {
         const val MAX_LOG = 300

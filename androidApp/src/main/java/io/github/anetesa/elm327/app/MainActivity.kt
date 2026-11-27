@@ -1,24 +1,29 @@
 package io.github.anetesa.elm327.app
 
 import android.Manifest
+import android.app.Application
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+
+/** Keeps the emulator — and the running servers — across configuration changes. */
+class EmulatorHolder(application: Application) : AndroidViewModel(application) {
+    val emulator = Emulator(AndroidPlatform(application), viewModelScope)
+
+    override fun onCleared() = emulator.stop()
+}
 
 class MainActivity : ComponentActivity() {
-    private val model: EmulatorViewModel by viewModels()
+    private val emulator by lazy { ViewModelProvider(this)[EmulatorHolder::class.java].emulator }
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        model.refresh()
+        emulator.refresh()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,16 +33,11 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE))
         }
-        setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                val state = model.state.collectAsStateWithLifecycle().value
-                MainScreen(state, model)
-            }
-        }
+        setContent { EmulatorApp(emulator) }
     }
 
     override fun onResume() {
         super.onResume()
-        model.refresh()
+        emulator.refresh()
     }
 }

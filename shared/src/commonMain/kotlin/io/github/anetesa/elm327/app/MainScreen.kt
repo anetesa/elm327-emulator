@@ -1,5 +1,6 @@
 package io.github.anetesa.elm327.app
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +25,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,8 +41,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.anetesa.elm327.AdapterProfiles
 
+/** The whole app: one screen, light or dark with the system. */
 @Composable
-fun MainScreen(state: UiState, model: EmulatorViewModel) {
+fun EmulatorApp(emulator: Emulator) {
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+        val state by emulator.state.collectAsState()
+        MainScreen(state, emulator)
+    }
+}
+
+@Composable
+fun MainScreen(state: UiState, model: Emulator) {
     Surface(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.safeDrawingPadding().padding(horizontal = 16.dp),
@@ -62,7 +75,7 @@ fun MainScreen(state: UiState, model: EmulatorViewModel) {
                     model.select(CarChoice.entries[i])
                 }
             }
-            items(TransportKind.entries) { kind -> TransportRow(kind, state, model) }
+            items(state.transports) { kind -> TransportRow(kind, state, model) }
             item {
                 if (state.running) {
                     OutlinedButton(model::stop, Modifier.fillMaxWidth()) { Text("Stop") }
@@ -81,7 +94,7 @@ fun MainScreen(state: UiState, model: EmulatorViewModel) {
 }
 
 @Composable
-private fun TransportRow(kind: TransportKind, state: UiState, model: EmulatorViewModel) {
+private fun TransportRow(kind: TransportKind, state: UiState, model: Emulator) {
     val status = state.statuses[kind]
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -103,7 +116,7 @@ private fun TransportRow(kind: TransportKind, state: UiState, model: EmulatorVie
 
 /** What to set up on the phone that runs the scanner app. */
 @Composable
-private fun Connection(state: UiState, model: EmulatorViewModel) {
+private fun Connection(state: UiState, model: Emulator) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("How to connect", style = MaterialTheme.typography.titleMedium)

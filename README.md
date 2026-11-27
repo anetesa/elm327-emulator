@@ -19,7 +19,7 @@ parser.
   - Bluetooth Classic: RFCOMM server with the Serial Port Profile UUID, as all classic dongles.
   - Bluetooth LE: GATT service `FFF0` with notify `FFF1` and write `FFF2` (Vgate, Veepeak and clones);
     replies are split by MTU and sent one notification at a time.
-  - Wi‑Fi: TCP server on port `35000`; works over the phone's own hotspot.
+  - Wi‑Fi: TCP server on port `35000` (common code, Ktor sockets); works over the phone's own hotspot.
 - **A faithful ELM327 command interpreter**
   - Echo, linefeeds, spaces and headers (`ATE`, `ATL`, `ATS`, `ATH`), `ATZ`/`ATWS`/`ATD`, `ATI`, `AT@1`,
     `ATRV`, `ATSP`/`ATTP`, `ATDP`/`ATDPN`, `ATSH`, `ATCRA`/`ATAR`, `ATFCSH`/`ATFCSM`, `ATCP`, `ATMA`, STN's `STI`.
@@ -68,20 +68,22 @@ parser.
 ## Architecture
 
 ```
-core/   common Kotlin (jvm, iosArm64, iosSimulatorArm64), no Android
+core/        common Kotlin (jvm, iosArm64, iosSimulatorArm64), no platform code
   Elm327          command interpreter: settings, protocol search, OBD services, formatting
   Vehicle         the car: PIDs over time, codes, freeze frame, Mode 06 and Mode 09 data
   DemoVehicles    a ready-made petrol car (CAN, K-Line or OBD on UDS)
   AdapterProfile  how a given adapter behaves (delays, chunking, quirks)
   ElmSession      one client: bytes in → commands → delayed, chunked replies out
-app/    Android
-  ClassicServer / BleServer / TcpServer   one LinkServer per transport, all feeding ElmSession
-  EmulatorViewModel, MainScreen           Jetpack Compose UI
+shared/      Kotlin Multiplatform + Compose Multiplatform
+  commonMain      Emulator (state, sessions, log), MainScreen, TcpServer, the Platform interface
+  androidMain     ClassicServer, BleServer (BluetoothGattServer), AndroidPlatform
+androidApp/  the Android entry point (MainActivity)
 ```
 
 The interpreter knows nothing about transports and the transports know nothing about OBD: each
-server only moves bytes between its socket and an `ElmSession`. The core is covered by unit tests
-(`./gradlew :core:jvmTest`).
+server only moves bytes between its socket and an `ElmSession`. What differs between platforms —
+the Bluetooth stacks, network addresses — sits behind `Platform`. The core is covered by unit
+tests (`./gradlew :core:jvmTest`).
 
 ## Usage
 
@@ -98,7 +100,7 @@ server only moves bytes between its socket and an `ElmSession`. The core is cove
 ## Build
 
 ```
-./gradlew :core:jvmTest :app:assembleDebug
+./gradlew :core:jvmTest :androidApp:assembleDebug
 ```
 
 Requires JDK 17+ and the Android SDK (compile SDK 37).

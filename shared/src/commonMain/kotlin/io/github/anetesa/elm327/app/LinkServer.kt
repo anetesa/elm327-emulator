@@ -1,12 +1,8 @@
 package io.github.anetesa.elm327.app
 
+import io.github.anetesa.elm327.AdapterProfile
 import io.github.anetesa.elm327.ElmSession
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 
 enum class TransportKind(val title: String) {
     CLASSIC("Bluetooth Classic (SPP)"),
@@ -43,16 +39,39 @@ interface LinkServer {
     fun stop()
 }
 
+/** What differs between Android and iOS: the Bluetooth stacks, the network addresses, the clock. */
+interface Platform {
+    /** The transports this phone can offer: iOS has no Bluetooth Classic serial port for apps. */
+    val transports: List<TransportKind>
+
+    /** A server for [kind]; null with the reason in [failed] when it cannot run (Bluetooth off). */
+    fun server(kind: TransportKind, profile: AdapterProfile, failed: (String) -> Unit): LinkServer?
+
+    /** The name scanner apps see; null when the phone does not tell it. */
+    fun bluetoothName(): String?
+
+    /** Android can rename the phone's Bluetooth; on iOS the BLE server advertises the adapter's own name. */
+    val canRenameBluetooth: Boolean
+
+    fun renameBluetooth(name: String)
+
+    /** IPv4 addresses of this phone with their interfaces, «192.168.43.1 (wlan0)». */
+    fun addresses(): List<String>
+
+    /** The time of day for the log, «14:03:27.512». */
+    fun clock(): String
+}
+
 /**
  * Serves one client of a stream transport (RFCOMM, TCP) until it disconnects: reads its bytes
- * into the session and writes the session's replies back.
+ * into the session and writes the session's replies back. [read] returns -1 at the end of the stream.
  */
 internal suspend fun serveStream(
     kind: TransportKind,
     client: String,
-    input: InputStream,
-    output: OutputStream,
     host: ServerHost,
+    read: suspend (ByteArray) -> Int,
+    write: suspend (ByteArray) -> Unit,
     close: () -> Unit,
 ) {
     host.status(kind, ServerStatus.Connected(client))
@@ -61,13 +80,10 @@ internal suspend fun serveStream(
         kind,
         client,
         send = { bytes ->
-            withContext(Dispatchers.IO) {
-                try {
-                    output.write(bytes)
-                    output.flush()
-                } catch (_: IOException) {
-                    close()
-                }
+            try {
+                write(bytes)
+            } catch (_: Exception) {
+                close()
             }
         },
         drop = close,
@@ -75,11 +91,11 @@ internal suspend fun serveStream(
     try {
         val buffer = ByteArray(BUFFER_SIZE)
         while (true) {
-            val read = withContext(Dispatchers.IO) { input.read(buffer) }
-            if (read < 0) break
-            session.receive(buffer.copyOf(read))
+            val count = read(buffer)
+            if (count < 0) break
+            if (count > 0) session.receive(buffer.copyOf(count))
         }
-    } catch (_: IOException) {
+    } catch (_: Exception) {
         // The client went away or the server was stopped
     } finally {
         session.close()
