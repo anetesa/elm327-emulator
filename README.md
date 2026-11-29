@@ -1,9 +1,10 @@
 # ELM327 Emulator
 
-Turns an Android phone into an **OBD-II adapter with a virtual car behind it**. Another phone runs
-your scanner app and connects to it exactly as to a real ELM327 dongle — over **Bluetooth Classic
-(SPP)**, **Bluetooth LE** or **Wi‑Fi (TCP)** — so you can test an OBD app end to end without a car,
-without an adapter and without a cable.
+Turns an Android phone or an iPhone into an **OBD-II adapter with a virtual car behind it**. Another
+phone runs your scanner app and connects to it exactly as to a real ELM327 dongle — over **Bluetooth
+Classic (SPP)**, **Bluetooth LE** or **Wi‑Fi (TCP)** — so you can test an OBD app end to end without a
+car, without an adapter and without a cable. Kotlin Multiplatform with a Compose Multiplatform UI: one
+interpreter, one screen, the radio stacks per platform.
 
 ## Why
 
@@ -16,9 +17,11 @@ parser.
 ## Features
 
 - **Three transports at once**
-  - Bluetooth Classic: RFCOMM server with the Serial Port Profile UUID, as all classic dongles.
+  - Bluetooth Classic (Android only): RFCOMM server with the Serial Port Profile UUID, as all classic
+    dongles. iOS gives apps no serial port over Bluetooth Classic.
   - Bluetooth LE: GATT service `FFF0` with notify `FFF1` and write `FFF2` (Vgate, Veepeak and clones);
-    replies are split by MTU and sent one notification at a time.
+    replies are split by MTU and sent one notification at a time. On iOS the iPhone advertises the
+    adapter's own name ("OBDII Emulator", "Viecar"…), since an app cannot rename the phone.
   - Wi‑Fi: TCP server on port `35000` (common code, Ktor sockets); works over the phone's own hotspot.
 - **A faithful ELM327 command interpreter**
   - Echo, linefeeds, spaces and headers (`ATE`, `ATL`, `ATS`, `ATH`), `ATZ`/`ATWS`/`ATD`, `ATI`, `AT@1`,
@@ -77,32 +80,49 @@ core/        common Kotlin (jvm, iosArm64, iosSimulatorArm64), no platform code
 shared/      Kotlin Multiplatform + Compose Multiplatform
   commonMain      Emulator (state, sessions, log), MainScreen, TcpServer, the Platform interface
   androidMain     ClassicServer, BleServer (BluetoothGattServer), AndroidPlatform
+  iosMain         BleServer (CBPeripheralManager), IosPlatform, MainViewController
 androidApp/  the Android entry point (MainActivity)
+iosApp/      the iOS entry point (SwiftUI host for the Compose screen), generated with XcodeGen
 ```
 
 The interpreter knows nothing about transports and the transports know nothing about OBD: each
-server only moves bytes between its socket and an `ElmSession`. What differs between platforms —
-the Bluetooth stacks, network addresses — sits behind `Platform`. The core is covered by unit
-tests (`./gradlew :core:jvmTest`).
+server only moves bytes between its socket and an `ElmSession`. What differs between the phones —
+the Bluetooth stacks, network addresses, the share sheet — sits behind `Platform`. The core is
+covered by unit tests (`./gradlew :core:jvmTest`).
 
 ## Usage
 
-1. Install the app on a spare Android phone (Android 8+), open it and allow Bluetooth.
+1. Install the app on a spare phone (Android 8+ or iOS 17+), open it and allow Bluetooth (and, on
+   iOS, the local network).
 2. Pick an adapter profile and a car, keep the transports you need switched on, tap **Start**.
 3. On the phone with your scanner app:
    - **Bluetooth Classic** — pair the two phones in the system settings, then pick the emulator in
      the scanner's list of paired devices.
    - **Bluetooth LE** — just scan from the scanner app. Many scanners only list devices whose names
-     contain "OBD" or "ELM": tap **Rename Bluetooth to "OBDII Emulator"**.
+     contain "OBD" or "ELM": on Android tap **Rename Bluetooth to "OBDII Emulator"**; an iPhone
+     advertises that name by itself. Keep the iOS app in the foreground: iOS stops advertising the
+     name in the background.
    - **Wi‑Fi** — turn on the emulator phone's hotspot and join it, then enter one of the addresses
      the app shows, port 35000.
 
 ## Build
 
+Android and the tests:
+
 ```
 ./gradlew :core:jvmTest :androidApp:assembleDebug
 ```
 
+iOS (macOS with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen)):
+
+```
+cd iosApp
+echo "DEVELOPMENT_TEAM = <your team id>" > Local.xcconfig   # for a real device
+xcodegen generate
+open ElmEmulator.xcodeproj
+```
+
+Xcode builds the shared Kotlin framework itself (`:shared:embedAndSignAppleFrameworkForXcode`).
 Requires JDK 17+ and the Android SDK (compile SDK 37).
 
 ## License

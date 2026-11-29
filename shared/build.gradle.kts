@@ -3,7 +3,8 @@ import java.util.Properties
 
 /**
  * The app for both platforms: the Compose Multiplatform screen, the emulator that runs the sessions and the
- * transports. Wi-Fi (TCP) is common code; Bluetooth is per platform. Android embeds this module as a library.
+ * transports. Wi-Fi (TCP) is common code; Bluetooth is per platform. Android embeds this module as a library,
+ * iOS gets it as the static framework «Shared».
  */
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -39,6 +40,12 @@ kotlin {
         compileSdk = 37
         minSdk = 26
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+    }
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+        }
     }
 
     sourceSets {

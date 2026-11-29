@@ -1,0 +1,2 @@
+// Signing stays on each machine: DEVELOPMENT_TEAM = ... in Local.xcconfig next to this file (ignored by git)
+#include? "Local.xcconfig"

@@ -8,3 +8,8 @@ local.properties
 captures/
 *.apk
 *.aab
+# iOS: the project is generated from iosApp/project.yml; signing is per machine
+iosApp/*.xcodeproj
+iosApp/Local.xcconfig
+iosApp/ElmEmulator/Info.plist
+xcuserdata/

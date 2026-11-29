@@ -120,14 +120,24 @@ private fun Connection(state: UiState, model: Emulator) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("How to connect", style = MaterialTheme.typography.titleMedium)
-            Text("Bluetooth name: ${state.bluetoothName ?: "unknown"}", style = MaterialTheme.typography.bodyMedium)
-            Text(
-                "Classic: pair the phones in the system Bluetooth settings first. " +
-                    "BLE: scan from the scanner app — no pairing. " +
-                    "Scanner apps list adapters whose names contain OBD or ELM.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            OutlinedButton(model::renameBluetooth) { Text("Rename Bluetooth to \"${state.profile.bluetoothName}\"") }
+            if (state.canRenameBluetooth) {
+                Text("Bluetooth name: ${state.bluetoothName ?: "unknown"}", style = MaterialTheme.typography.bodyMedium)
+            }
+            if (state.canRenameBluetooth) {
+                Text(
+                    "Classic: pair the phones in the system Bluetooth settings first. " +
+                        "BLE: scan from the scanner app — no pairing. " +
+                        "Scanner apps list adapters whose names contain OBD or ELM.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(model::renameBluetooth) { Text("Rename Bluetooth to \"${state.profile.bluetoothName}\"") }
+            } else {
+                Text(
+                    "BLE: scan from the scanner app — no pairing. This phone advertises as \"${state.profile.bluetoothName}\", " +
+                        "the adapter's own name; keep the app open, iOS stops advertising in the background.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             Text(
                 "Wi‑Fi: turn on this phone's hotspot (or join the same network) and use port ${TcpServer.DEFAULT_PORT} with one of:",
                 style = MaterialTheme.typography.bodySmall,
