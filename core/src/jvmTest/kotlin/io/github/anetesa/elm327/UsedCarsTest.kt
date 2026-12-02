@@ -42,4 +42,12 @@ class UsedCarsTest {
         elm.at("ATAR", "ATSH7DF")
         assertTrue(elm.lines("010C").any { it.startsWith("410C") })
     }
+
+    @Test
+    fun `the Focus is a full car with live data, its misfire code and the self-tests`() {
+        val elm = elm(UsedCars.focusHonest())
+        assertTrue(elm.lines("0107").single().startsWith("4107"), "long-term fuel trim")
+        assertTrue(elm.lines("03").single().contains("0302"), "P0302 stored")
+        assertTrue(elm.lines("06A3").joinToString("").contains("46A30B"), "cylinder 2 misfire counters in Mode 06")
+    }
 }

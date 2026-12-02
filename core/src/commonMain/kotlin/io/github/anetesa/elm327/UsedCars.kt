@@ -20,7 +20,11 @@ object UsedCars {
     fun octaviaRolledBack(): Vehicle = Vehicle(
         bus = Bus.CAN,
         vin = "TMBJF73T0B9000001",
-        pids = idle(),
+        pids = idle(longTermTrim = 3.1),
+        ecuName = "ECM\u0000-EngineControl",
+        calibrations = listOf("06J906027FG 3341" to 0x7A31C0E2L),
+        inUseRatios = listOf(2210, 8740, 1987, 2210, 0, 0, 2034, 2210, 0, 0, 1740, 2210, 0, 0, 260, 290, 2011, 2210, 0, 0),
+        monitorTests = misfireTests(listOf(0, 0, 0, 0)),
         otherUnits = listOf(
             BatteryUnit(
                 "7E0",
@@ -55,7 +59,24 @@ object UsedCars {
     fun focusHonest(): Vehicle = Vehicle(
         bus = Bus.CAN,
         vin = "X9FPXXEEDPEA00001",
-        pids = idle(),
+        pids = idle(longTermTrim = 1.6),
+        ecuName = "ECM\u0000-EngineControl",
+        calibrations = listOf("FV6A-14C204-AFB" to 0x1C44E0A9L),
+        inUseRatios = listOf(1830, 6120, 1702, 1830, 0, 0, 1755, 1830, 0, 0, 1640, 1830, 0, 0, 210, 240, 1688, 1830, 0, 0),
+        // The engine unit counts misfires in cylinder 2 and has set P0302 for them
+        stored = listOf(0x0302),
+        pending = listOf(0x0302),
+        monitorTests = misfireTests(listOf(0, 9, 0, 1)),
+        freezeCode = 0x0302,
+        freezePids = mapOf(
+            0x04 to listOf(54),
+            0x05 to listOf(86 + 40),
+            0x0C to word(1450 * 4),
+            0x0D to listOf(38),
+            0x06 to listOf(trim(4.7)),
+            0x07 to listOf(trim(1.6)),
+            0x11 to listOf(41),
+        ),
         otherUnits = listOf(
             BatteryUnit(
                 "7E0",
@@ -77,18 +98,44 @@ object UsedCars {
         ),
     )
 
-    /** A warm engine at idle: the standard live data every scan reads first. */
-    private fun idle(): Map<Int, (Double) -> List<Int>> {
+    /** A warm petrol engine at idle: the standard live data a scan reads, with a slightly lean long-term trim. */
+    private fun idle(longTermTrim: Double): Map<Int, (Double) -> List<Int>> {
         fun rpm(t: Double) = 780 + 20 * sin(t / 2)
         return mapOf(
-            0x04 to { _ -> listOf(48) },
+            0x04 to { t -> listOf((19 + 2 * sin(t / 3)).roundToInt() * 255 / 100) },
             0x05 to { t -> listOf(warm(t, 70.0, 90.0) + 40) },
+            0x06 to { t -> listOf(trim(2 * sin(t))) },
+            0x07 to { _ -> listOf(trim(longTermTrim)) },
+            0x0B to { _ -> listOf(31) },
             0x0C to { t -> word((rpm(t) * 4).roundToInt()) },
             0x0D to { _ -> listOf(0) },
+            0x0E to { t -> listOf(((8 + 2 * sin(t)) + 64).times(2).roundToInt()) },
             0x0F to { _ -> listOf(22 + 40) },
+            0x10 to { t -> word((rpm(t) / 260 * 100).roundToInt()) },
             0x11 to { _ -> listOf(36) },
+            0x1F to { t -> word(t.roundToInt()) },
+            0x21 to { _ -> word(0) },
+            0x2F to { _ -> listOf(46 * 255 / 100) },
+            0x30 to { _ -> listOf(255) },
+            0x31 to { _ -> word(18_400) },
+            0x33 to { _ -> listOf(100) },
             0x42 to { _ -> word(14_100) },
+            0x46 to { _ -> listOf(6 + 40) },
+            0x4E to { _ -> word(21_300) },
+            0x5C to { t -> listOf(warm(t, 60.0, 95.0) + 40) },
         )
+    }
+
+    private fun trim(percent: Double) = (128 + percent * 128 / 100).roundToInt()
+
+    /** Mode 06 misfire counters per cylinder: this drive (0C) and the average of the last ten (0B). */
+    private fun misfireTests(perCylinder: List<Int>): Map<Int, List<MonitorTest>> {
+        fun counts(current: Int, average: Int) = listOf(
+            MonitorTest(0x0B, 0x24, 0, 0xFFFF) { average },
+            MonitorTest(0x0C, 0x24, 0, 0xFFFF) { current },
+        )
+        return mapOf(0xA1 to counts(perCylinder.sum(), perCylinder.sum() / 2)) +
+            perCylinder.mapIndexed { i, n -> 0xA2 + i to counts(n, n / 2) }
     }
 
     /** A temperature from [from] approaching [to] in a few minutes. */
