@@ -23,6 +23,14 @@ kotlin {
     }
 }
 
+/** The emulator on this computer as a Wi-Fi adapter: `./gradlew :core:runServer --args=octavia`. */
+tasks.register<JavaExec>("runServer") {
+    val main = kotlin.jvm().compilations["main"]
+    classpath = files(main.output.allOutputs, main.runtimeDependencyFiles)
+    mainClass.set("io.github.anetesa.elm327.DesktopServerKt")
+    dependsOn("jvmMainClasses")
+}
+
 tasks.named<Test>("jvmTest") {
     useJUnitPlatform()
 }

@@ -12,6 +12,7 @@ import io.github.anetesa.elm327.ObdStandard
 import io.github.anetesa.elm327.RenaultZoe
 import io.github.anetesa.elm327.SessionEvent
 import io.github.anetesa.elm327.TeslaModel3
+import io.github.anetesa.elm327.UsedCars
 import io.github.anetesa.elm327.Vehicle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -40,6 +41,8 @@ enum class CarChoice(val title: String, val create: () -> Vehicle) {
     GEOMETRY_C("Geely Geometry C (broadcast CAN, big-endian)", { ChineseElectricVehicles.geometryC() }),
     XPENG_G6("XPeng G6 (battery unit 704)", { ChineseElectricVehicles.xpengG6() }),
     ZOE("Renault Zoe ZE50 (no OBD, 29-bit battery unit)", { RenaultZoe.ze50() }),
+    OCTAVIA_ROLLED_BACK("Skoda Octavia DSG 2011, cluster rolled back (98 000 vs 187 000 km)", { UsedCars.octaviaRolledBack() }),
+    FOCUS_HONEST("Ford Focus 2015 automatic, mileage matches in all units", { UsedCars.focusHonest() }),
 }
 
 /** The real VIN from local.properties when there is one. */
