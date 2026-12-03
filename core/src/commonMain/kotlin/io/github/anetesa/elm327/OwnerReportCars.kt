@@ -66,7 +66,9 @@ object OwnerReportCars {
         bus = Bus.CAN,
         vin = "LDP95H961PE000000",
         pids = mapOf(0x0C to { _ -> word(0) }, 0x0D to { _ -> listOf(0) }, 0x42 to { _ -> word(14_200) }),
-        otherUnits = blankUnits(0x7E1, 0x7E2, 0x7E3, 0x7E4, 0x7E5, 0x7E6, 0x7E7),
+        // 731 answers from 7B1: Car Scanner's Voyah profile reads CF03…CF0F there
+        otherUnits = blankUnits(0x7E1, 0x7E2, 0x7E3, 0x7E4, 0x7E5, 0x7E6, 0x7E7) +
+            BatteryUnit("731", "7B1", emptyMap(), extendedAnswers = emptyMap()),
     )
 
     /** VW e-Lavida (SAIC Volkswagen, MQB electric): a blank — no OBD answers, units 7E0…7E7 knowing nothing. */
