@@ -15,6 +15,8 @@ fun main(args: Array<String>) = runBlocking {
         "audi" to { AudiQ5.coldStart() },
         "octavia" to { UsedCars.octaviaRolledBack() },
         "focus" to { UsedCars.focusHonest() },
+        "zeekrx" to { Zeekr.x() },
+        "zeekr001" to { Zeekr.soc001() },
     )
     val name = args.firstOrNull() ?: "petrol"
     val car = cars[name] ?: error("Unknown car $name, one of ${cars.keys}")

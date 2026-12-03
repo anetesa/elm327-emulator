@@ -248,6 +248,9 @@ class Elm327(
     private fun obd(cmd: String): Reply {
         // No unit of the car speaks OBD: only the battery unit, on its own address, answers anything
         if (!vehicle.answersObd) return NO_DATA
+        // Zeekr X: 01 00 answers "no PIDs supported", the rest of OBD NO DATA
+        if (vehicle.obdVinOnly && cmd == "0100") return Reply.Ecu(listOf(listOf(0x41, 0x00, 0x00, 0x00, 0x00, 0x00)))
+        if (vehicle.obdVinOnly && cmd != "0902") return NO_DATA
         val bytes = cmd.chunked(2).map { it.toInt(HEX) }
         // UDS 19 02 to the engine unit: every code it keeps, manufacturer ones included (as VCDS reads them)
         if (cmd.startsWith("1902")) return if (requestHeader == ENGINE_HEADER) manufacturerCodes() else NO_DATA

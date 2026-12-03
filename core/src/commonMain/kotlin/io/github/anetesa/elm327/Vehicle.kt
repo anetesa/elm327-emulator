@@ -57,6 +57,11 @@ class Vehicle(
      * protocol search fails, and only their own units answer manufacturer requests.
      */
     val answersObd: Boolean = true,
+    /**
+     * Of the OBD services only the VIN (09 02) is answered: the gateway lets nothing else through (Zeekr X).
+     * The protocol search still finds the bus.
+     */
+    val obdVinOnly: Boolean = false,
     /** The high-voltage battery's management unit of an electric car. */
     val battery: BatteryUnit? = null,
     /** Other units reached the same way, by manufacturer requests on their own ids (VW MEB: odometer, gateway). */
