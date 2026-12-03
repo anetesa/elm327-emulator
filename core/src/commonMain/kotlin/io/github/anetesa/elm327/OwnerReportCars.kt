@@ -11,6 +11,7 @@ object OwnerReportCars {
     private fun did(id: Int, data: List<Int>) = listOf(0x62, id shr 8, id and 0xFF) + data
     private fun fixed(data: List<Int>): (Double) -> List<Int> = { _ -> data }
     private fun hex(text: String) = text.chunked(2).map { it.toInt(16) }
+    private fun masks(m00: String, m20: String, m40: String) = mapOf(0x00 to hex(m00), 0x20 to hex(m20), 0x40 to hex(m40))
 
     /** Units that answer but know nothing: 7F 22 31 to every identifier, the extended session accepted. */
     private fun blankUnits(vararg requests: Int) = requests.map { id ->
@@ -34,6 +35,14 @@ object OwnerReportCars {
                 0x0C to { _ -> word(0) },
                 0x0D to { _ -> listOf(0) },
                 0x42 to { _ -> word(14_687) },
+            ),
+            // The masks five more units gave in report 4 (headers were off: which id sent which is a guess)
+            otherObdUnits = listOf(
+                "7E9" to masks("98188001", "00000001", "C4000020"),
+                "7EA" to masks("80000011", "00000001", "C0000000"),
+                "7EB" to masks("80008011", "00010001", "C0000020"),
+                "7EE" to masks("80000011", "00000001", "40000001"),
+                "7EF" to masks("98188001", "00000001", "40000001"),
             ),
             otherUnits = listOf(
                 BatteryUnit(

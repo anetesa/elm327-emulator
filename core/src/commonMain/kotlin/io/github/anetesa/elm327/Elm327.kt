@@ -93,7 +93,8 @@ class Elm327(
         class Text(vararg val lines: String) : Reply
 
         /** Messages from the engine control unit, as payload bytes. */
-        class Ecu(val messages: List<List<Int>>) : Reply {
+        /** [canIds] — who sends each message (several OBD units answering one request); null — all from 7E8. */
+        class Ecu(val messages: List<List<Int>>, val canIds: List<String>? = null) : Reply {
             constructor(vararg bytes: Int) : this(listOf(bytes.toList()))
         }
 
@@ -112,7 +113,9 @@ class Elm327(
 
     private fun Reply.render(): List<String> = when (this) {
         is Reply.Text -> lines.toList()
-        is Reply.Ecu -> messages.flatMap { if (vehicle.bus == Bus.CAN) canFrames(it) else listOf(kLine(it)) }
+        is Reply.Ecu -> messages.flatMapIndexed { i, m ->
+            if (vehicle.bus == Bus.CAN) canFrames(m, canIds?.getOrNull(i) ?: ECU_CAN_ID) else listOf(kLine(m))
+        }
         is Reply.Searching -> listOf(SEARCHING) + then.render()
         is Reply.Unit -> canFrames(payload, canId).let { if (firstFrameOnly) it.take(if (headers) 1 else 2) else it }
     }
@@ -301,8 +304,13 @@ class Elm327(
         val groupAllowed = profile.multiPid && vehicle.bus == Bus.CAN
         val parts = requested.take(if (groupAllowed) MAX_PIDS else 1)
             .mapNotNull { pid -> vehicle.pidBytes(pid, elapsedSeconds())?.let { listOf(pid) + it } }
-        if (parts.isEmpty()) return NO_DATA
-        return Reply.Ecu(listOf(listOf(0x41) + parts.flatten()))
+        // Other OBD units answer the support masks too, after the engine unit (Monjaro: six units)
+        val others = requested.singleOrNull()?.takeIf { requestHeader == FUNCTIONAL_HEADER }?.let { pid ->
+            vehicle.otherObdUnits.mapNotNull { (id, masks) -> masks[pid]?.let { id to listOf(0x41, pid) + it } }
+        }.orEmpty()
+        if (parts.isEmpty() && others.isEmpty()) return NO_DATA
+        val own = if (parts.isEmpty()) emptyList() else listOf(ECU_CAN_ID to listOf(0x41) + parts.flatten())
+        return (own + others).let { all -> Reply.Ecu(all.map { it.second }, all.map { it.first }) }
     }
 
     /** Mode 06 in the CAN format of SAE J1979; the K-Line format differs and is not emulated. */

@@ -64,6 +64,8 @@ class Vehicle(
     val obdVinOnly: Boolean = false,
     /** Replies of the engine unit (7E8) to manufacturer requests sent to every unit at once (7DF): 22 F500 → … */
     val functionalAnswers: Map<String, List<Int>> = emptyMap(),
+    /** Other units answering OBD support masks (01 00, 01 20, 01 40) on their own ids: id → PID → 4 mask bytes. */
+    val otherObdUnits: List<Pair<String, Map<Int, List<Int>>>> = emptyList(),
     /** The high-voltage battery's management unit of an electric car. */
     val battery: BatteryUnit? = null,
     /** Other units reached the same way, by manufacturer requests on their own ids (VW MEB: odometer, gateway). */

@@ -15,7 +15,10 @@ class OwnerReportCarsTest {
     @Test
     fun `the Monjaro answers as in the owner reports`() {
         val elm = elm(OwnerReportCars.monjaroHiP())
-        assertTrue(elm.lines("0100").last().startsWith("4100"))
+        assertEquals(6, elm.lines("0100").count { it.startsWith("4100") }, "six units answer, as in the car")
+        elm.execute("ATH1")
+        assertEquals(listOf("7E8", "7E9", "7EA", "7EB", "7EE", "7EF"), elm.lines("0100").map { it.take(3) })
+        elm.execute("ATH0")
         listOf("ATSH7E2", "ATCRA7EA").forEach(elm::execute)
         assertTrue(elm.lines("22D005").joinToString("") { it.substringAfter(":") }.contains("62D00539D5BC72"))
         assertEquals("7F2231", elm.lines("22F187").single())
