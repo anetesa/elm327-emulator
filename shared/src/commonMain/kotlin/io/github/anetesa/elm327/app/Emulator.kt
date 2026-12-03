@@ -46,6 +46,9 @@ enum class CarChoice(val title: String, val create: () -> Vehicle) {
     OCTAVIA_ROLLED_BACK("Skoda Octavia DSG 2011, cluster rolled back (98 000 vs 187 000 km)", { UsedCars.octaviaRolledBack() }),
     FOCUS_HONEST("Ford Focus 2015 automatic, mileage matches in all units", { UsedCars.focusHonest() }),
     ZEEKR_X("Zeekr X 2023 (owner report: VIN only, units 7E0/7E2/7E3/7E4)", { Zeekr.x() }),
+    ZEEKR_X_F500_REFUSED("Zeekr X, guess: 22 F500 refused (7F 22 31)", { Zeekr.x(Zeekr.F500.REFUSED) }),
+    ZEEKR_X_SLOW_BATTERY("Zeekr X, guess: battery unit like Volvo CMA, answers in 400 ms, 73 %", { Zeekr.x(Zeekr.F500.POSITIVE, slowBattery = true) }),
+    ZEEKR_X_F500_POSITIVE("Zeekr X, guess: 22 F500 answered (62 F5 00 01 00 00 00)", { Zeekr.x(Zeekr.F500.POSITIVE) }),
     ZEEKR_001("Zeekr 001 (battery unit like Volvo CMA, charge only)", { Zeekr.soc001() }),
 }
 

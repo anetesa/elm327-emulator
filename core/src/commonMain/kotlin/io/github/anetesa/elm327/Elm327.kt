@@ -36,6 +36,9 @@ class Elm327(
     /** ATCP: the priority byte that heads a 29-bit id. */
     private var priority = DEFAULT_PRIORITY
 
+    /** How long the adapter waits for a reply (ATST, 4 ms steps); ATST32 by default — 200 ms. */
+    private var replyTimeoutMs = DEFAULT_REPLY_TIMEOUT_MS
+
     /** "0" is automatic search; otherwise the protocol number set with ATSP. */
     private var protocol = "0"
     private var connected = false
@@ -181,6 +184,10 @@ class Elm327(
                 flowControlManual = arg.drop(4) == "1"
                 OK
             }
+            arg.startsWith("ST") && arg.length == 4 && arg.drop(2).isHex() -> {
+                replyTimeoutMs = arg.drop(2).toInt(HEX) * ST_STEP_MS
+                OK
+            }
             arg.startsWith("CP") -> {
                 priority = arg.drop(2)
                 OK
@@ -225,6 +232,7 @@ class Elm327(
         priority = DEFAULT_PRIORITY
         protocol = "0"
         connected = false
+        replyTimeoutMs = DEFAULT_REPLY_TIMEOUT_MS
     }
 
     private val extendedIds get() = protocol in EXTENDED_PROTOCOLS
@@ -245,6 +253,8 @@ class Elm327(
     private fun battery(cmd: String, unit: BatteryUnit): Reply {
         val heard = receiveFilter?.equals(unit.responseId) ?: (!unit.extended && unit.responseId in AUTO_RECEIVED)
         if (!heard) return NO_DATA
+        // A slow unit (behind a gateway) answers after the adapter stopped waiting
+        if (unit.replyDelayMs > replyTimeoutMs) return NO_DATA
         val payload = unit.answer(cmd, elapsedSeconds())
         val flowControlTo = if (flowControlManual) flowControlHeader else automaticFlowControl(unit.responseId)
         val longReply = payload.size > SINGLE_FRAME_MAX
@@ -259,6 +269,7 @@ class Elm327(
     private fun obd(cmd: String): Reply {
         // No unit of the car speaks OBD: only the battery unit, on its own address, answers anything
         if (!vehicle.answersObd) return NO_DATA
+        vehicle.functionalAnswers[cmd]?.let { return Reply.Ecu(listOf(it)) }
         // Zeekr X: 01 00 answers "no PIDs supported", the rest of OBD NO DATA
         if (vehicle.obdVinOnly && cmd == "0100") return Reply.Ecu(listOf(listOf(0x41, 0x00, 0x00, 0x00, 0x00, 0x00)))
         if (vehicle.obdVinOnly && cmd != "0902") return NO_DATA
@@ -426,6 +437,8 @@ class Elm327(
     private fun String.isHex() = isNotEmpty() && all { it in '0'..'9' || it in 'A'..'F' }
 
     private companion object {
+        const val DEFAULT_REPLY_TIMEOUT_MS = 200
+        const val ST_STEP_MS = 4
         val OK = Reply.Text("OK")
         val NO_DATA = Reply.Text("NO DATA")
         const val SEARCHING = "SEARCHING..."

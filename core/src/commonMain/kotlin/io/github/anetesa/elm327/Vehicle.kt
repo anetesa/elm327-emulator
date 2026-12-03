@@ -62,6 +62,8 @@ class Vehicle(
      * The protocol search still finds the bus.
      */
     val obdVinOnly: Boolean = false,
+    /** Replies of the engine unit (7E8) to manufacturer requests sent to every unit at once (7DF): 22 F500 → … */
+    val functionalAnswers: Map<String, List<Int>> = emptyMap(),
     /** The high-voltage battery's management unit of an electric car. */
     val battery: BatteryUnit? = null,
     /** Other units reached the same way, by manufacturer requests on their own ids (VW MEB: odometer, gateway). */

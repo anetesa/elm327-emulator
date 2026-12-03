@@ -18,7 +18,7 @@ object Zeekr {
      * units accept the extended session (10 03) and what they say in it is not known yet: here they accept it and
      * answer the same, so a scan that retries in it can be checked.
      */
-    fun x(): Vehicle {
+    fun x(f500: F500 = F500.SILENT, slowBattery: Boolean = false): Vehicle {
         val kwpRefused = setOf(0x21)
         val units = listOf(
             BatteryUnit("7E0", "7E8", emptyMap(), extendedAnswers = emptyMap(), refusedServices = kwpRefused + 0x22 + 0x19),
@@ -49,8 +49,34 @@ object Zeekr {
             vin = "L6T7824E5PN000000",
             pids = emptyMap(),
             obdVinOnly = true,
-            otherUnits = units,
+            otherUnits = units + listOfNotNull(if (slowBattery) slowBecm() else null),
+            functionalAnswers = f500.reply?.let { mapOf("22F500" to it) }.orEmpty(),
         )
+    }
+
+    /**
+     * A guess: the X has the Volvo CMA battery unit too (Car Scanner's Zeekr profile reads 22 4801 and 22 491B
+     * there), but behind the gateway it answers in 400 ms — after an adapter with the usual 200 ms has given up,
+     * which would be why the owner report got NO DATA. 73 % as on the dashboard; the temperature is made up.
+     */
+    private fun slowBecm() = BatteryUnit(
+        "1DD01635",
+        "1EC6AE80",
+        mapOf(
+            "224801" to fixed(did(0x4801, word(73 * 500))),
+            "22491B" to fixed(did(0x491B, word((12 + 50) * 100))),
+        ),
+        replyDelayMs = 400,
+    )
+
+    /**
+     * Car Scanner's Zeekr profile starts with 22 F500 to every unit and stops when nobody answers. What the real
+     * car says is not known: these are guesses, to see what the profile asks next.
+     */
+    enum class F500(val reply: List<Int>?) {
+        SILENT(null),
+        REFUSED(listOf(0x7F, 0x22, 0x31)),
+        POSITIVE(listOf(0x62, 0xF5, 0x00, 0x01, 0x00, 0x00, 0x00)),
     }
 
     /**

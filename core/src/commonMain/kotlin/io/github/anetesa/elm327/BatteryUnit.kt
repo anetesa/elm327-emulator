@@ -21,6 +21,8 @@ class BatteryUnit(
     private val extendedAnswers: Map<String, (t: Double) -> List<Int>>? = null,
     /** Services the unit refuses outright in the default session: "service not supported" (7F xx 11). */
     private val refusedServices: Set<Int> = emptySet(),
+    /** How long the unit takes to answer: longer than the adapter waits (ATST) and the adapter hears nothing. */
+    val replyDelayMs: Int = 0,
 ) {
     /** In the extended session since the last 10 03 (10 01 goes back). */
     var extendedSession = false

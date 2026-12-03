@@ -16,6 +16,7 @@ fun main(args: Array<String>) = runBlocking {
         "octavia" to { UsedCars.octaviaRolledBack() },
         "focus" to { UsedCars.focusHonest() },
         "zeekrx" to { Zeekr.x() },
+        "zeekrx-slow" to { Zeekr.x(Zeekr.F500.POSITIVE, slowBattery = true) },
         "zeekr001" to { Zeekr.soc001() },
     )
     val name = args.firstOrNull() ?: "petrol"

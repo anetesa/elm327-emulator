@@ -49,4 +49,14 @@ class ZeekrTest {
         }
         assertEquals("6248016EF8", elm.lines("224801").single(), "28408 / 500 = 56.8 %")
     }
+
+    @Test
+    fun `a slow battery unit is heard only when the adapter waits long enough`() {
+        val elm = elm(Zeekr.x(slowBattery = true)).apply {
+            listOf("ATSP7", "ATCP1D", "ATSHD01635", "ATFCSH1DD01635", "ATFCSD300000", "ATFCSM1", "ATCRA1EC6AE80").forEach(::execute)
+        }
+        assertEquals(listOf("NO DATA"), elm.lines("224801"), "200 ms is not enough")
+        elm.execute("ATST96")
+        assertEquals("6248018E94", elm.lines("224801").single(), "73 % × 500")
+    }
 }
