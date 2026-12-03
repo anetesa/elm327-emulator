@@ -10,10 +10,12 @@ import io.github.anetesa.elm327.ElectricVehicles
 import io.github.anetesa.elm327.ElmSession
 import io.github.anetesa.elm327.ObdStandard
 import io.github.anetesa.elm327.RenaultZoe
+import io.github.anetesa.elm327.RequestStats
 import io.github.anetesa.elm327.SessionEvent
 import io.github.anetesa.elm327.TeslaModel3
 import io.github.anetesa.elm327.UsedCars
 import io.github.anetesa.elm327.Vehicle
+import io.github.anetesa.elm327.Zeekr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +45,8 @@ enum class CarChoice(val title: String, val create: () -> Vehicle) {
     ZOE("Renault Zoe ZE50 (no OBD, 29-bit battery unit)", { RenaultZoe.ze50() }),
     OCTAVIA_ROLLED_BACK("Skoda Octavia DSG 2011, cluster rolled back (98 000 vs 187 000 km)", { UsedCars.octaviaRolledBack() }),
     FOCUS_HONEST("Ford Focus 2015 automatic, mileage matches in all units", { UsedCars.focusHonest() }),
+    ZEEKR_X("Zeekr X 2023 (owner report: VIN only, units 7E0/7E2/7E3/7E4)", { Zeekr.x() }),
+    ZEEKR_001("Zeekr 001 (battery unit like Volvo CMA, charge only)", { Zeekr.soc001() }),
 }
 
 /** The real VIN from local.properties when there is one. */
@@ -60,6 +64,8 @@ data class UiState(
     val addresses: List<String> = emptyList(),
     /** Newest first. */
     val log: List<String> = emptyList(),
+    /** What the connected app asked, unit by unit (see RequestStats). */
+    val asked: List<String> = emptyList(),
 )
 
 /**
@@ -77,12 +83,19 @@ class Emulator(private val platform: Platform, private val scope: CoroutineScope
     val state: StateFlow<UiState> = _state
     private var servers: List<LinkServer> = emptyList()
 
+    /** The whole log of this run, oldest first: the screen shows only the newest lines. */
+    private val fullLog = ArrayDeque<String>()
+
     /** Log lines come from the transports' threads and are added on the main one, in order. */
     private val lines = Channel<String>(Channel.UNLIMITED)
 
     init {
         scope.launch {
-            for (line in lines) _state.update { it.copy(log = (listOf(line) + it.log).take(MAX_LOG)) }
+            for (line in lines) {
+                fullLog.addLast(line)
+                while (fullLog.size > MAX_SHARED) fullLog.removeFirst()
+                _state.update { it.copy(log = (listOf(line) + it.log).take(MAX_LOG)) }
+            }
         }
     }
 
@@ -106,7 +119,8 @@ class Emulator(private val platform: Platform, private val scope: CoroutineScope
 
     fun start() {
         if (_state.value.running) return
-        _state.update { it.copy(log = emptyList()) }
+        fullLog.clear()
+        _state.update { it.copy(log = emptyList(), asked = emptyList()) }
         val profile = _state.value.profile
         val statuses = mutableMapOf<TransportKind, ServerStatus>()
         servers = _state.value.transports.filter { it in _state.value.enabled }.mapNotNull { kind ->
@@ -122,6 +136,9 @@ class Emulator(private val platform: Platform, private val scope: CoroutineScope
         _state.update { it.copy(running = false, statuses = emptyMap()) }
     }
 
+    /** The log and the summary of this run, for the share sheet. */
+    fun share() = platform.share(shareText())
+
     override fun status(kind: TransportKind, status: ServerStatus) {
         _state.update { if (it.running) it.copy(statuses = it.statuses + (kind to status)) else it }
     }
@@ -130,8 +147,13 @@ class Emulator(private val platform: Platform, private val scope: CoroutineScope
         lines.trySend("${platform.clock()} ${kind.name} $client: $text")
     }
 
+    /** The log and the summary as text to share (the newest [MAX_SHARED] lines). */
+    private fun shareText(): String =
+        (listOf("What the app asked, unit by unit:") + _state.value.asked + "" + fullLog.toList()).joinToString("\n")
+
     override fun openSession(kind: TransportKind, client: String, send: suspend (ByteArray) -> Unit, drop: () -> Unit): ElmSession {
         val state = _state.value
+        val stats = RequestStats()
         return ElmSession(
             scope,
             state.profile,
@@ -139,7 +161,12 @@ class Emulator(private val platform: Platform, private val scope: CoroutineScope
             send = send,
             onEvent = { event ->
                 when (event) {
-                    is SessionEvent.Command -> log(kind, client, "${event.command} → ${event.reply.readable(event.command)}")
+                    is SessionEvent.Command -> {
+                        stats.record(event.target, event.command, event.reply)
+                        _state.update { it.copy(asked = stats.summary()) }
+                        val to = if (event.command.startsWith("AT")) "" else "[${event.target}] "
+                        log(kind, client, "$to${event.command} → ${event.reply.readable(event.command)}")
+                    }
                     is SessionEvent.Dropped -> log(kind, client, "link dropped (${event.reason})")
                 }
             },
@@ -155,5 +182,8 @@ class Emulator(private val platform: Platform, private val scope: CoroutineScope
 
     private companion object {
         const val MAX_LOG = 300
+
+        /** About 600 KB of text: a whole deep scan fits, and a share sheet still carries it. */
+        const val MAX_SHARED = 8000
     }
 }

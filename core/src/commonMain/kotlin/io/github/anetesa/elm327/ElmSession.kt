@@ -8,7 +8,8 @@ import kotlinx.coroutines.launch
 
 /** What happened on a link, for the log. */
 sealed interface SessionEvent {
-    data class Command(val command: String, val reply: String) : SessionEvent
+    /** [target] — the CAN id the request went to (7DF to every OBD unit, 7E2, 18DADBF1…). */
+    data class Command(val command: String, val reply: String, val target: String = "") : SessionEvent
 
     data class Dropped(val reason: String) : SessionEvent
 }
@@ -39,6 +40,7 @@ class ElmSession(
     private val job: Job = scope.launch {
         for (command in commands) {
             delay(profile.commandDelayMs)
+            val target = elm.target
             val reply = try {
                 elm.execute(command)
             } catch (e: LinkDroppedException) {
@@ -46,7 +48,7 @@ class ElmSession(
                 onDropped()
                 break
             }
-            onEvent(SessionEvent.Command(command, reply))
+            onEvent(SessionEvent.Command(command, reply, target))
             reply.encodeToByteArray().asList().chunked(profile.chunkSize).forEachIndexed { i, chunk ->
                 if (i > 0 && profile.chunkDelayMs > 0) delay(profile.chunkDelayMs)
                 send(chunk.toByteArray())

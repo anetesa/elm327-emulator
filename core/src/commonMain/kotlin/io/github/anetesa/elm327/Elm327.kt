@@ -221,6 +221,8 @@ class Elm327(
     private val extendedIds get() = protocol in EXTENDED_PROTOCOLS
 
     /** The id a request goes to now: on 29-bit CAN the priority (ATCP) and the three header bytes. */
+    val target: String get() = requestId
+
     private val requestId get() = if (extendedIds) priority + requestHeader.takeLast(EXTENDED_HEADER_DIGITS) else requestHeader
 
     /** The unit the request is addressed to (the battery or another one), on the kind of ids it uses. */

@@ -27,12 +27,19 @@ fun main(args: Array<String>) = runBlocking {
         val socket = withContext(Dispatchers.IO) { server.accept() }
         println("Client ${socket.inetAddress}")
         val output = socket.getOutputStream()
+        val stats = RequestStats()
         val session = ElmSession(
             this,
             AdapterProfiles.Genuine,
             car(),
             send = { bytes -> withContext(Dispatchers.IO) { output.write(bytes); output.flush() } },
-            onEvent = { if (it is SessionEvent.Command) println("> ${it.command}  ${it.reply.trim().replace("\r", " | ")}") },
+            onEvent = {
+                if (it is SessionEvent.Command) {
+                    stats.record(it.target, it.command, it.reply)
+                    val to = if (it.command.startsWith("AT")) "" else "[${it.target}] "
+                    println("> $to${it.command}  ${it.reply.trim().replace("\r", " | ")}")
+                }
+            },
         )
         withContext(Dispatchers.IO) {
             val input = socket.getInputStream()
@@ -45,7 +52,8 @@ fun main(args: Array<String>) = runBlocking {
         }
         session.close()
         socket.close()
-        println("Client gone")
+        println("Client gone. What it asked, unit by unit:")
+        stats.summary().forEach { println("  $it") }
     }
 }
 

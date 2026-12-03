@@ -15,6 +15,9 @@ import kotlinx.cinterop.value
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSLocale
+import platform.UIKit.UIActivityViewController
+import platform.UIKit.UIApplication
+import platform.UIKit.popoverPresentationController
 import platform.darwin.freeifaddrs
 import platform.darwin.getifaddrs
 import platform.darwin.ifaddrs
@@ -69,6 +72,15 @@ class IosPlatform : Platform {
         }
         freeifaddrs(list.value)
         found
+    }
+
+    override fun share(text: String) {
+        @Suppress("DEPRECATION")
+        val root = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return
+        val sheet = UIActivityViewController(activityItems = listOf(text), applicationActivities = null)
+        // On iPad the sheet is a popover and needs an anchor
+        sheet.popoverPresentationController?.sourceView = root.view
+        root.presentViewController(sheet, animated = true, completion = null)
     }
 
     override fun clock(): String = time.stringFromDate(NSDate())

@@ -3,6 +3,7 @@ package io.github.anetesa.elm327.app
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.Intent
 import io.github.anetesa.elm327.AdapterProfile
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -42,6 +43,11 @@ class AndroidPlatform(private val context: Context) : Platform {
             .filter { it.isUp && !it.isLoopback }
             .flatMap { nic -> nic.inetAddresses.toList().filterIsInstance<Inet4Address>().map { "${it.hostAddress} (${nic.name})" } }
     }.getOrDefault(emptyList())
+
+    override fun share(text: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        context.startActivity(Intent.createChooser(send, "Share log").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 
     override fun clock(): String = synchronized(time) { time.format(Date()) }
 }

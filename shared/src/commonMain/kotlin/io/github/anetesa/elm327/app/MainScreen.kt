@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -84,7 +85,18 @@ fun MainScreen(state: UiState, model: Emulator) {
                 }
             }
             item { Connection(state, model) }
-            item { Text("Log", style = MaterialTheme.typography.titleMedium) }
+            if (state.asked.isNotEmpty()) {
+                item { Text("What the app asked, unit by unit", style = MaterialTheme.typography.titleMedium) }
+                items(state.asked) { line ->
+                    Text(line, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp)
+                }
+            }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Log", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    TextButton(onClick = model::share, enabled = state.log.isNotEmpty()) { Text("Share") }
+                }
+            }
             items(state.log) { line ->
                 Text(line, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp)
             }

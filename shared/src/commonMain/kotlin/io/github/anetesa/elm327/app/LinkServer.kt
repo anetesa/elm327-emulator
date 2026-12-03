@@ -39,7 +39,7 @@ interface LinkServer {
     fun stop()
 }
 
-/** What differs between Android and iOS: the Bluetooth stacks, the network addresses, the clock. */
+/** What differs between Android and iOS: the Bluetooth stacks, the network addresses, sharing, the clock. */
 interface Platform {
     /** The transports this phone can offer: iOS has no Bluetooth Classic serial port for apps. */
     val transports: List<TransportKind>
@@ -57,6 +57,8 @@ interface Platform {
 
     /** IPv4 addresses of this phone with their interfaces, «192.168.43.1 (wlan0)». */
     fun addresses(): List<String>
+
+    fun share(text: String)
 
     /** The time of day for the log, «14:03:27.512». */
     fun clock(): String
