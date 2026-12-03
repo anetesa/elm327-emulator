@@ -114,7 +114,16 @@ class Elm327(
         is Reply.Unit -> canFrames(payload, canId).let { if (firstFrameOnly) it.take(if (headers) 1 else 2) else it }
     }
 
-    private fun respond(cmd: String): Reply = when {
+    /**
+     * An odd hex request ending in one digit 1–F: the digit is how many replies to wait for (ELM327 1.3+,
+     * Car Scanner sends 10031) — the request itself is the rest.
+     */
+    private fun withoutReplyCount(cmd: String): String =
+        if (cmd.length % 2 == 1 && cmd.length > 2 && cmd.isHex() && cmd.last() != '0') cmd.dropLast(1) else cmd
+
+    private fun respond(raw: String): Reply = respondTo(if (raw.startsWith("AT") || raw.startsWith("ST")) raw else withoutReplyCount(raw))
+
+    private fun respondTo(cmd: String): Reply = when {
         cmd.startsWith("AT") -> at(cmd)
         cmd.startsWith("ST") -> Reply.Text(if (cmd == "STI") profile.stnId ?: "?" else "?")
         !cmd.isHex() || cmd.length % 2 != 0 -> Reply.Text("?")

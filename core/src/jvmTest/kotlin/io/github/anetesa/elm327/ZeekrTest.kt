@@ -30,6 +30,7 @@ class ZeekrTest {
         assertEquals("5003003201F4", elm.lines("1003").single())
         assertEquals("62F18601", elm.lines("22F186").single(), "the same in the extended session")
         assertEquals("5001003201F4", elm.lines("1001").single())
+        assertEquals("5003003201F4", elm.lines("10031").single(), "the last digit is how many replies to wait for")
     }
 
     @Test
