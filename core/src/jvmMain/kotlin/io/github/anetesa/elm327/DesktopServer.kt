@@ -18,6 +18,9 @@ fun main(args: Array<String>) = runBlocking {
         "zeekrx" to { Zeekr.x() },
         "zeekrx-slow" to { Zeekr.x(Zeekr.F500.POSITIVE, slowBattery = true) },
         "zeekr001" to { Zeekr.soc001() },
+        "monjaro" to { OwnerReportCars.monjaroHiP() },
+        "voyah" to { OwnerReportCars.voyahFree() },
+        "lavida" to { OwnerReportCars.eLavida() },
     )
     val name = args.firstOrNull() ?: "petrol"
     val car = cars[name] ?: error("Unknown car $name, one of ${cars.keys}")

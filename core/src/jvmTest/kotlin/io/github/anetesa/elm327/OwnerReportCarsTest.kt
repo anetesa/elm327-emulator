@@ -1,0 +1,33 @@
+package io.github.anetesa.elm327
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class OwnerReportCarsTest {
+
+    private fun Elm327.lines(command: String) = execute(command).removeSuffix(">").trim('\r').split("\r").filter { it.isNotEmpty() }
+
+    private fun elm(car: Vehicle) = Elm327(AdapterProfiles.Genuine, car) { 10.0 }.apply {
+        listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP6").forEach(::execute)
+    }
+
+    @Test
+    fun `the Monjaro answers as in the owner reports`() {
+        val elm = elm(OwnerReportCars.monjaroHiP())
+        assertTrue(elm.lines("0100").last().startsWith("4100"))
+        listOf("ATSH7E2", "ATCRA7EA").forEach(elm::execute)
+        assertTrue(elm.lines("22D005").joinToString("") { it.substringAfter(":") }.contains("62D00539D5BC72"))
+        assertEquals("7F2231", elm.lines("22F187").single())
+        listOf("ATSH7E6", "ATCRA7EE").forEach(elm::execute)
+        assertEquals("7F2211", elm.lines("22F187").single())
+    }
+
+    @Test
+    fun `the blanks answer every identifier with out of range`() {
+        for (car in listOf(OwnerReportCars.voyahFree(), OwnerReportCars.eLavida())) {
+            val elm = elm(car).apply { listOf("ATSH7E3", "ATCRA7EB").forEach(::execute) }
+            assertEquals("7F2231", elm.lines("22028C").single())
+        }
+    }
+}

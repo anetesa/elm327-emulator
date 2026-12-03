@@ -9,6 +9,7 @@ import io.github.anetesa.elm327.DemoVehicles
 import io.github.anetesa.elm327.ElectricVehicles
 import io.github.anetesa.elm327.ElmSession
 import io.github.anetesa.elm327.ObdStandard
+import io.github.anetesa.elm327.OwnerReportCars
 import io.github.anetesa.elm327.RenaultZoe
 import io.github.anetesa.elm327.RequestStats
 import io.github.anetesa.elm327.SessionEvent
@@ -49,6 +50,9 @@ enum class CarChoice(val title: String, val create: () -> Vehicle) {
     ZEEKR_X_F500_REFUSED("Zeekr X, guess: 22 F500 refused (7F 22 31)", { Zeekr.x(Zeekr.F500.REFUSED) }),
     ZEEKR_X_SLOW_BATTERY("Zeekr X, guess: battery unit like Volvo CMA, answers in 400 ms, 73 %", { Zeekr.x(Zeekr.F500.POSITIVE, slowBattery = true) }),
     ZEEKR_X_F500_POSITIVE("Zeekr X, guess: 22 F500 answered (62 F5 00 01 00 00 00)", { Zeekr.x(Zeekr.F500.POSITIVE) }),
+    MONJARO_HIP("Geely Monjaro Hi-P (owner reports: 7E2 D005, 7E6/7E7 refuse)", { OwnerReportCars.monjaroHiP() }),
+    VOYAH_FREE("Voyah Free PHEV (blank: units know nothing)", { OwnerReportCars.voyahFree() }),
+    E_LAVIDA("VW e-Lavida (blank: units know nothing)", { OwnerReportCars.eLavida() }),
     ZEEKR_001("Zeekr 001 (battery unit like Volvo CMA, charge only)", { Zeekr.soc001() }),
 }
 
