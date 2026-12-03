@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import io.github.anetesa.elm327.AdapterProfile
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -50,4 +51,12 @@ class AndroidPlatform(private val context: Context) : Platform {
     }
 
     override fun clock(): String = synchronized(time) { time.format(Date()) }
+
+    override fun trace(text: String) {
+        Log.i(LOG_TAG, text)
+    }
+
+    private companion object {
+        const val LOG_TAG = "ElmEmulator"
+    }
 }

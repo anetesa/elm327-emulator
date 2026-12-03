@@ -62,6 +62,9 @@ interface Platform {
 
     /** The time of day for the log, «14:03:27.512». */
     fun clock(): String
+
+    /** A log line for the computer: logcat on Android, the Xcode console on iOS. */
+    fun trace(text: String)
 }
 
 /**

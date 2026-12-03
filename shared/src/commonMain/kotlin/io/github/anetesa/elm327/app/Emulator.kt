@@ -144,6 +144,8 @@ class Emulator(private val platform: Platform, private val scope: CoroutineScope
     }
 
     override fun log(kind: TransportKind, client: String, text: String) {
+        // The same line to the computer: `adb logcat -s ElmEmulator` or the Xcode console follows a run
+        platform.trace("${kind.name} $client: $text")
         lines.trySend("${platform.clock()} ${kind.name} $client: $text")
     }
 

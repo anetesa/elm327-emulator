@@ -84,4 +84,6 @@ class IosPlatform : Platform {
     }
 
     override fun clock(): String = time.stringFromDate(NSDate())
+
+    override fun trace(text: String) = println("ElmEmulator $text")
 }
