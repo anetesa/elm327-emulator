@@ -33,4 +33,13 @@ class OwnerReportCarsTest {
             assertEquals("7F2231", elm.lines("22028C").single())
         }
     }
+
+    @Test
+    fun `a request to an id nobody listens on is not answered, as Car Scanner checks`() {
+        val elm = elm(OwnerReportCars.voyahFree())
+        elm.execute("ATSH686AF1")
+        assertEquals(listOf("NO DATA"), elm.lines("0100"), "11-bit CAN: the request goes to 2F1")
+        elm.execute("ATSH7DF")
+        assertTrue(elm.lines("0100").single().startsWith("4100"))
+    }
 }

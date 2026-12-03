@@ -135,6 +135,9 @@ class Elm327(
         !cmd.isHex() || cmd.length % 2 != 0 -> Reply.Text("?")
         !busMatches() -> Reply.Text(SEARCHING, UNABLE_TO_CONNECT)
         addressedUnit() != null -> battery(cmd, addressedUnit()!!)
+        // Nobody sits at this id: on 11-bit CAN the adapter sends to the header's last 11 bits (ATSH686AF1 → 2F1),
+        // and a clone that ignores ATSH is how Car Scanner tells a fake adapter
+        vehicle.bus == Bus.CAN && !obdHeader() -> NO_DATA
         else -> connect(obd(cmd))
     }
 
@@ -244,6 +247,13 @@ class Elm327(
     val target: String get() = requestId
 
     private val requestId get() = if (extendedIds) priority + requestHeader.takeLast(EXTENDED_HEADER_DIGITS) else requestHeader
+
+    /** The request goes where the OBD units listen: every unit (7DF, 18DB33F1) or the engine (7E0, 18DA10F1). */
+    private fun obdHeader(): Boolean {
+        if (extendedIds) return requestHeader.takeLast(EXTENDED_HEADER_DIGITS) in setOf("DB33F1", "DA10F1")
+        val id = (requestHeader.toIntOrNull(HEX) ?: return true) and ELEVEN_BITS
+        return id == FUNCTIONAL_ID || id == ENGINE_ID
+    }
 
     /** The unit the request is addressed to (the battery or another one), on the kind of ids it uses. */
     private fun addressedUnit(): BatteryUnit? =
@@ -446,6 +456,9 @@ class Elm327(
 
     private companion object {
         const val DEFAULT_REPLY_TIMEOUT_MS = 200
+        const val ELEVEN_BITS = 0x7FF
+        const val FUNCTIONAL_ID = 0x7DF
+        const val ENGINE_ID = 0x7E0
         const val ST_STEP_MS = 4
         val OK = Reply.Text("OK")
         val NO_DATA = Reply.Text("NO DATA")
